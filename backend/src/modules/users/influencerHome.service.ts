@@ -1,7 +1,9 @@
 import type { Types } from "mongoose";
 import { type Campaign, deliverableStatus } from "../campaigns/campaigns.model.js";
 import { OrganizationModel } from "../organizations/organizations.model.js";
+import { averageScore } from "../../core/utils/metrics.js";
 import { ReportModel } from "../reports/reports.model.js";
+import { videoReports } from "../reports/videoScores.js";
 import { SubmissionModel } from "../submissions/submissions.model.js";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -61,7 +63,7 @@ export async function influencerCalendar(creatorId: Types.ObjectId, campaigns: C
 }
 
 /**
- * Nota influencerului (0–10) = media notelor din rapoartele gata ale postărilor lui, la fel ca `organizations.rating`.
+ * Nota influencerului (0–10) = media notelor clipurilor lui (raportul cel mai complet al fiecăruia), la fel ca `organizations.rating`.
  * `history` = cum a evoluat media după fiecare raport (pentru grafic).
  * `change` = nota de acum față de nota de acum 30 de zile.
  */
@@ -73,20 +75,22 @@ export async function influencerScore(creatorId: Types.ObjectId, now = new Date(
     score: { $type: "number" },
     // Rapoartele mai vechi nu au creatorId; le găsim după postare.
     $or: [{ creatorId }, { submissionId: { $in: postedIds } }],
-  }).select("score createdAt data.asOf").lean();
+  }).select("submissionId score createdAt data.asOf data.postedAt data.simulation").lean();
 
+  // Fiecare clip contează o dată, cu raportul lui cel mai complet de până atunci (vezi videoScores.ts).
   const points = reports
     .map((report) => {
       const asOf = (report.data as { asOf?: Date | string } | null)?.asOf;
-      return { at: asOf ? new Date(asOf) : report.createdAt, score: report.score as number };
+      return { report, at: asOf ? new Date(asOf) : report.createdAt };
     })
     .filter(({ at }) => at <= now)
     .sort((a, b) => a.at.getTime() - b.at.getTime());
 
-  let sum = 0;
-  const history = points.map(({ at, score }, index) => {
-    sum += score;
-    return { at, score: round1(sum / (index + 1)), reports: index + 1 };
+  const seen: typeof reports = [];
+  const history = points.map(({ report, at }) => {
+    seen.push(report);
+    const videos = [...videoReports(seen).values()];
+    return { at, score: averageScore(videos.map(({ score }) => score)) ?? 0, reports: videos.length };
   });
   const current = history.at(-1)?.score ?? null;
   const monthAgo = new Date(now.getTime() - 30 * DAY);

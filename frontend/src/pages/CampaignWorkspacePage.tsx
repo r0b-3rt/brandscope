@@ -12,7 +12,7 @@ import { REQUIREMENT_LABEL } from "../components/contract/ContractParts";
 import { daysUntil, formatDayLong, formatMoney, formatNumber } from "../lib/format";
 import { PLATFORM_LABEL } from "../lib/influencer";
 import type { CampaignDetail, SponsorDeliverable } from "../lib/sponsor";
-import { getBrandReports, getCampaign, getCreatorReports } from "../lib/workspace";
+import { collaborationPath, getBrandReports, getCampaign, getCreatorReports } from "../lib/workspace";
 import type { ReportSummary, Role } from "../lib/workspace";
 
 // Spațiul de lucru al unei campanii, același pentru brand și influencer: ce s-a convenit în contract (sus)
@@ -178,7 +178,12 @@ export default function CampaignWorkspacePage() {
 
                     {role === "CREATOR" && mine?.status === "ACCEPTED" && (
                         <section className="flex flex-col gap-3">
-                            <h2 className="text-lg font-bold">Clipurile tale</h2>
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <h2 className="text-lg font-bold">Clipurile tale</h2>
+                                <Link to={collaborationPath("CREATOR", campaign.id, mine.creatorId)} className="rounded-full border border-paper/20 px-4 py-2 text-sm font-medium hover:border-accent">
+                                    Raportul colaborării →
+                                </Link>
+                            </div>
                             {slotsOf(mine).map(s => (
                                 <SlotCard key={`${s.platform}-${s.slotNumber}`} role="CREATOR" campaign={campaign} {...s} reports={reports} onChanged={() => void load()} />
                             ))}
@@ -193,9 +198,14 @@ export default function CampaignWorkspacePage() {
                         ) : (
                             working.map(d => (
                                 <section key={d.creatorId} className="flex flex-col gap-3">
-                                    <h2 className="text-lg font-bold">
-                                        {d.creatorName} <span className="text-sm font-normal text-paper/50">· {formatMoney(d.fee)} · până pe {formatDayLong(d.deadline)}</span>
-                                    </h2>
+                                    <div className="flex flex-wrap items-center justify-between gap-3">
+                                        <h2 className="text-lg font-bold">
+                                            {d.creatorName} <span className="text-sm font-normal text-paper/50">· {formatMoney(d.fee)} · până pe {formatDayLong(d.deadline)}</span>
+                                        </h2>
+                                        <Link to={collaborationPath("BRAND", campaign.id, d.creatorId)} className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-midnight hover:opacity-90">
+                                            Raportul colaborării →
+                                        </Link>
+                                    </div>
                                     {slotsOf(d).map(s => (
                                         <SlotCard
                                             key={`${d.creatorId}-${s.platform}-${s.slotNumber}`}

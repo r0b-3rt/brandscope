@@ -80,7 +80,11 @@ const RECOMMENDATION_INSTRUCTIONS = [
 const MAX_RECOMMENDATIONS = 5;
 
 /** Candidații aleși de cod (nișă, notă, colaborări anterioare, platformă, reach), apoi Gemini explică de ce. */
-export async function recommendInfluencers(brandId: string, campaignId: string) {
+export async function recommendInfluencers(
+  brandId: string, campaignId: string,
+  /** Din raportul colaborării: recomandăm față de influencerul cu care tocmai s-a lucrat. */
+  benchmark?: { name: string; score: number | null },
+) {
   const campaign = await CampaignModel.findOne({ _id: campaignId, brandId }).select("title product deliverables").lean();
   if (!campaign) throw notFound("Campania nu există.");
   const brand = await OrganizationModel.findById(brandId).select("niche").lean();
@@ -106,6 +110,10 @@ export async function recommendInfluencers(brandId: string, campaignId: string) 
     else if (niche && creatorNiche && RELATED_NICHES[niche]?.includes(creatorNiche)) { points += 15; reasons.push(`Nișa ${c.niche}, apropiată de ${niche}.`); }
     if (typeof c.rating === "number") { points += (c.rating / 10) * 25; reasons.push(`Nota medie BRANDSCOPE: ${fmt(c.rating)}/10.`); }
     else reasons.push("Încă fără notă BRANDSCOPE (nu are rapoarte).");
+    if (benchmark?.score != null && typeof c.rating === "number" && c.rating > benchmark.score) {
+      points += 10;
+      reasons.push(`Nota lui e peste cea a colaborării cu ${benchmark.name} (${fmt(benchmark.score)}/10).`);
+    }
     if (collab?.averageScore != null) {
       points += (collab.averageScore / 10) * 25;
       reasons.push(`A mai lucrat cu voi (${collab.campaigns} ${collab.campaigns === 1 ? "campanie" : "campanii"}), nota medie ${fmt(collab.averageScore)}/10.`);
@@ -124,6 +132,7 @@ export async function recommendInfluencers(brandId: string, campaignId: string) 
   const template = new Map(scored.map((s) => [String(s.c._id), s.reasons.join(" ")]));
   const generated = scored.length ? await generateGroundedText(recommendationTextSchema, RECOMMENDATION_INSTRUCTIONS, {
     campaign: { title: campaign.title, product: campaign.product, brandNiche: niche, platforms },
+    comparedWith: benchmark ?? null,
     candidates: scored.map((s) => ({ creatorId: String(s.c._id), name: s.c.name, niche: s.c.niche, reasons: s.reasons })),
   }, (r) => r.items.map((i) => i.why)) : null;
   // Gemini trebuie să explice exact candidații primiți; altfel folosim textul din cod.

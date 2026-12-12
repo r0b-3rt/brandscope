@@ -1,10 +1,10 @@
 import type { Types } from "mongoose";
 import { randomUUID } from "node:crypto";
 import { logger } from "../../config/logger.js";
-import { averageScore } from "../../core/utils/metrics.js";
 import { OrganizationModel } from "../../modules/organizations/organizations.model.js";
 import { buildCampaignReport } from "../../modules/reports/reportBuilder.service.js";
 import { ReportModel } from "../../modules/reports/reports.model.js";
+import { creatorRating } from "../../modules/reports/videoScores.js";
 import { SubmissionModel } from "../../modules/submissions/submissions.model.js";
 
 export async function processReport(id: string, lastAttempt: boolean) {
@@ -43,9 +43,7 @@ async function refreshCreatorRating(submissionId: Types.ObjectId | null | undefi
   if (!submissionId) return;
   const submission = await SubmissionModel.findById(submissionId).select("creatorId").lean();
   if (!submission) return;
-  const ids = await SubmissionModel.distinct("_id", { creatorId: submission.creatorId, status: "POSTED" });
-  const scores = await ReportModel.find({ submissionId: { $in: ids }, type: "CAMPAIGN", status: "READY" }).select("score").lean();
   await OrganizationModel.updateOne({ _id: submission.creatorId, type: "CREATOR" }, {
-    $set: { rating: averageScore(scores.map(({ score }) => score)) },
+    $set: { rating: await creatorRating(submission.creatorId) },
   });
 }

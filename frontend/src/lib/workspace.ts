@@ -121,3 +121,74 @@ export const MILESTONE_LABEL: Record<ReportSummary["milestone"], string> = { "24
 
 // „0:03”
 export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+// Raportul întregii colaborări cu un influencer într-o campanie (toate clipurile)
+export interface CollaborationVideo {
+    platform: Platform;
+    slotNumber: number;
+    submissionId: string | null;
+    status: SubmissionStatus | "EMPTY";
+    postedAt: string | null;
+    postUrl: string | null;
+    report: {
+        id: string;
+        score: number | null;
+        hours: number;
+        simulated: boolean;
+        scenario: string | null;
+        views: number | null;
+        engagementRate: number | null;
+        briefPassed: number | null;
+        briefTotal: number;
+    } | null;
+}
+
+export interface Collaboration {
+    campaign: { id: string; title: string; product: string; status: string; discountCode: string | null };
+    brand: { name: string };
+    creator: { id: string; name: string; niche: string | null; rating: number | null };
+    fee: number;
+    cpm: number;
+    videosPlanned: number;
+    videosPosted: number;
+    videosReported: number;
+    score: number | null;
+    verdict: { level: "AGAIN" | "MAYBE" | "NO" | "PENDING"; label: string };
+    totals: {
+        views: number | null;
+        likes: number | null;
+        comments: number | null;
+        shares: number | null;
+        saves: number | null;
+        engagementRate: number | null;
+        targetViews: number;
+        viewsProgress: number | null;
+        costPerThousand: number | null;
+        ads: { adViews: number | null; ratio: number | null; label: string | null };
+        clicks: number | null;
+        codeUses: number | null;
+        codeRevenue: number | null;
+        briefPassed: number | null;
+        briefTotal: number;
+    };
+    simulated: boolean;
+    videos: CollaborationVideo[];
+    narrative: { source: "ai" | "template"; summary: string; strengths: string[]; improvements: string[]; recommendation: string };
+}
+
+export interface Recommendation {
+    id: string;
+    name: string;
+    niche: string | null;
+    rating: number | null;
+    accounts: { platform: Platform; handle: string; followers: number | null }[];
+    matchScore: number;
+    why: string;
+}
+
+export const getCollaboration = (role: Role, campaignId: string, creatorId: string) =>
+    api<Collaboration>("get", role === "BRAND" ? `/sponsor/campaigns/${campaignId}/collaborations/${creatorId}` : `/influencer/campaigns/${campaignId}/collaboration`);
+export const getRecommendations = (campaignId: string, creatorId: string) =>
+    api<{ source: "ai" | "template"; candidates: Recommendation[] }>("get", `/sponsor/campaigns/${campaignId}/collaborations/${creatorId}/recommendations`);
+export const collaborationPath = (role: Role, campaignId: string, creatorId: string) =>
+    role === "BRAND" ? `/cont/campanii/${campaignId}/colaborare/${creatorId}` : `/cont/campanii/${campaignId}/colaborare`;

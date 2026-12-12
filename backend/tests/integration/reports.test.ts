@@ -189,6 +189,32 @@ describe.runIf(available && Boolean(redisReady))("rapoarte și tracking", () => 
     expect(own.body.data.pdfUrl).toBeNull();
     expect(own.body.data.data.videoUrl).toBe(`/api/influencer/submissions/${submission._id}/video`);
     await request(app).get(`/api/influencer/reports/${ids["7D"]}`).set("Authorization", other.authorization).expect(404);
+
+    // nota influencerului: clipul contează o dată, cu raportul lui cel mai complet (7 zile), nu media tuturor rapoartelor
+    const early = await request(app).post(path).set("Authorization", brand.authorization)
+      .send({ requestId: randomUUID(), horizon: "NOW" }).expect(202);
+    await expect.poll(async () => (await ReportModel.findById(early.body.data.id))?.status, { timeout: 8000 }).toBe("READY");
+    await expect.poll(async () => (await OrganizationModel.findById(creator.id))?.rating, { timeout: 5000 }).toBe(week.score);
+
+    // raportul colaborării: toate clipurile, cu nota colaborării și concluzie
+    const collab = await request(app).get(`/api/sponsor/campaigns/${campaignId}/collaborations/${creator.id}`)
+      .set("Authorization", brand.authorization).expect(200);
+    expect(collab.body.data).toMatchObject({
+      videosPlanned: 1, videosPosted: 1, videosReported: 1, score: week.score,
+      totals: { views: week.data.metrics.views, targetViews: 50000 },
+      videos: [{ platform: "INSTAGRAM", slotNumber: 1, status: "POSTED", report: { id: ids["7D"], hours: 168 } }],
+      narrative: { source: "template" },
+    });
+    expect(collab.body.data.verdict.label).toBeTruthy();
+    const mine = await request(app).get(`/api/influencer/campaigns/${campaignId}/collaboration`).set("Authorization", creator.authorization).expect(200);
+    expect(mine.body.data.score).toBe(week.score);
+    await request(app).get(`/api/influencer/campaigns/${campaignId}/collaboration`).set("Authorization", other.authorization).expect(404);
+    await request(app).get(`/api/sponsor/campaigns/${campaignId}/collaborations/${other.id}`).set("Authorization", brand.authorization).expect(404);
+
+    // recomandări: alți influenceri, nu cel din colaborare
+    const recs = await request(app).get(`/api/sponsor/campaigns/${campaignId}/collaborations/${creator.id}/recommendations`)
+      .set("Authorization", brand.authorization).expect(200);
+    expect(recs.body.data.candidates.map((c: { id: string }) => c.id)).not.toContain(creator.id);
   }, 20_000);
 });
 
