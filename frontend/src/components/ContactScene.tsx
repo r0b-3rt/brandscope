@@ -4,6 +4,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useRef } from "react";
 import { usePinnedScene } from "../hooks/usePinnedScene";
 import { useI18n } from "../i18n/LanguageContext";
+import FanCardArt from "./FanCardArt";
 import EmailMenu from "./EmailMenu";
 import LinesBackdrop from "./LinesBackdrop";
 
@@ -114,7 +115,8 @@ export default function ContactScene() {
                 {/* titlul mare */}
                 <div data-heading className="absolute inset-0 grid place-items-center">
                     <h2 className="font-heading text-[min(12.5vw,11rem)] font-extrabold leading-none tracking-tighter">
-                        {t.contact.heading}<span className="text-accent">{t.contact.mark}</span>
+                        {t.contact.heading}
+                        <span className="text-accent">{t.contact.mark}</span>
                     </h2>
                 </div>
 
@@ -132,22 +134,30 @@ export default function ContactScene() {
 
                         {/* coloana din dreapta: paragraf, buton, email */}
                         <div className="pointer-events-auto flex flex-col items-start gap-5 lg:max-w-md lg:items-end lg:text-right">
-                            <p className="text-base text-paper/70 sm:text-lg">
-                                {t.contact.text}
-                            </p>
+                            <p className="text-base text-paper/70 sm:text-lg">{t.contact.text}</p>
                             <EmailMenu email="brandscope2026@gmail.com" />
                         </div>
                     </div>
                 </div>
 
-                {/* evantaiul de cărți, goale deocamdată */}
+                {/* evantaiul de cărți: ilustrații în linii, numerotate */}
                 <div className="absolute inset-x-0 bottom-0 top-full">
                     {Array.from({ length: CARDS }).map((_, i) => (
+                        // învelișul urcă drept în sus la hover (GSAP rotește și mută cartea dinăuntru, deci nu le amestecăm)
                         <div
                             key={i}
-                            data-fan
-                            className="invisible absolute left-1/2 top-0 aspect-[3/4] w-[clamp(7.5rem,18.8vw,24rem)] rounded-2xl bg-paper shadow-2xl"
-                        />
+                            className="pointer-events-none absolute inset-x-0 top-0 transition-transform duration-300 ease-out has-[[data-fan]:hover]:-translate-y-[clamp(0.5rem,1.6vw,1.6rem)]"
+                        >
+                            <div
+                                data-fan
+                                className="group pointer-events-auto invisible absolute left-1/2 top-0 aspect-[3/4] w-[clamp(7.5rem,18.8vw,24rem)]"
+                            >
+                                {/* la hover cartea se înclină 2,5° spre dreapta, în jurul centrului ei */}
+                                <div className="size-full origin-center overflow-hidden rounded-2xl bg-paper shadow-2xl transition-transform duration-300 ease-out group-hover:rotate-[2.5deg]">
+                                    <FanCardArt index={i} />
+                                </div>
+                            </div>
+                        </div>
                     ))}
                 </div>
             </div>

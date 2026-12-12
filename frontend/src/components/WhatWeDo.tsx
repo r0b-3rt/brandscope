@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
+import StepCardArt from "./StepCardArt";
 import { useI18n } from "../i18n/LanguageContext";
 import { HERO_VISIBILITY_EVENT } from "../hooks/replayOnView";
 
@@ -10,10 +11,11 @@ gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 // Exact 3 pași. Cardul stă pe rând stânga → dreapta → stânga, iar textul e mereu pe partea opusă.
 
-// Fața unui card: etichetă sus, numărul mare la mijloc. (Ilustrațiile vin mai târziu.)
-function CardFace({ n, label }: { n: string; label: string }) {
+// Fața unui card: ilustrația în linii în fundal, eticheta sus, numărul mare la mijloc.
+function CardFace({ n, label, art }: { n: string; label: string; art: "detect" | "data" | "report" }) {
     return (
         <div className="grid size-full place-items-center">
+            <StepCardArt kind={art} />
             <span className="absolute left-6 top-6 text-xs font-medium uppercase tracking-widest text-midnight/60">{label}</span>
             <span className="absolute bottom-6 right-6 size-2.5 rounded-full bg-accent" />
             <span className="font-heading text-[clamp(5rem,15vw,13rem)] font-extrabold leading-none tracking-tighter">{n}</span>
@@ -256,15 +258,15 @@ export default function WhatWeDo({ hero }: { hero: ReactNode }) {
                     <div data-flip className="relative size-full [transform-style:preserve-3d]">
                         <div className={faceClass}>
                             <div data-f1 className="absolute inset-0">
-                                <CardFace n="01" label={t.whatWeDo.faces[0]} />
+                                <CardFace n="01" art="detect" label={t.whatWeDo.faces[0]} />
                             </div>
                             <div data-f3 className="absolute inset-0">
-                                <CardFace n="03" label={t.whatWeDo.faces[2]} />
+                                <CardFace n="03" art="report" label={t.whatWeDo.faces[2]} />
                             </div>
                             <div className="card-glare" />
                         </div>
                         <div className={`${faceClass} [transform:rotateY(180deg)]`}>
-                            <CardFace n="02" label={t.whatWeDo.faces[1]} />
+                            <CardFace n="02" art="data" label={t.whatWeDo.faces[1]} />
                             <div className="card-glare card-glare-back" />
                         </div>
                     </div>
