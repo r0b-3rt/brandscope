@@ -1,0 +1,142 @@
+# BRANDSCOPE: modelul de date (MongoDB)
+
+Toate modelele sunt în `src/modules/*/*.model.ts` și exportate din `src/models/index.ts`.
+Legături prin `ObjectId`. `influencer` = organizație `CREATOR`, `sponsor` = organizație `BRAND`.
+
+**Reguli comune**
+- Bani: numere întregi, în **bani** (subunitate). 1 leu = 100. Validat în schemă.
+- Date: salvate în UTC, afișate în `Europe/Bucharest`.
+- `source` pe orice cifră: `REAL`, `MOCK`, `MANUAL` (senzori: `ESP32`, `SIMULATOR`). `null` = indisponibil, niciodată inventat.
+- În JSON: `id` în loc de `_id`, fără `__v`. Câmpurile secrete (`passwordHash`, `sensorKeyHash`, `accessTokenEnc`, `refreshTokenEnc`) au `select: false` și nu apar niciodată în răspunsuri.
+- Indexuri: în dezvoltare se creează la pornire; oricând cu `npm run db:indexes` (le și șterge pe cele vechi).
+
+```
+users ──< memberships >── organizations (FESTIVAL | BRAND | CREATOR)
+                               │
+   BRAND ──< campaigns >── FESTIVAL           campaigns.deliverables[].creatorId → CREATOR
+                 │
+                 ├──< submissions (o versiune per upload) ──< metricSnapshots
+                 ├──< trackingLinks (per influencer)
+                 └──< reports (CAMPAIGN)
+   FESTIVAL ──< stands >── BRAND
+                 ├──< sensorCounts (pe minut)
+                 ├──< salesUploads
+                 └──< reports (STAND)
+```
+
+## Conturi
+
+### `users`
+| Câmp | Tip | Note |
+|---|---|---|
+| email | string | **unic**, lowercase |
+| passwordHash | string | bcrypt, `select: false` |
+| emailVerified | bool | implicit `false` (festivalul se creează direct `true`) |
+| failedLogins | int | după 5 → `lockedUntil` = acum + 15 min |
+| lockedUntil | Date \| null | |
+
+### `organizations`
+| Câmp | Tip | Note |
+|---|---|---|
+| type | `FESTIVAL` \| `BRAND` \| `CREATOR` | |
+| name | string | |
+| niche | string \| null | ex. „food”, „lifestyle” (căutare) |
+| rating | 0–10 \| null | media notelor din rapoarte; null = „fără notă” |
+| startsAt, endsAt | Date \| null | doar festival; `endsAt ≥ startsAt` |
+| costs | int (bani) | doar festival; profit = taxe standuri − costuri |
+
+Indexuri: `(type, niche)`, `(type, rating desc)`.
+
+### `memberships`
+`userId`, `organizationId`, `role` (`OWNER` \| `MEMBER`), `canViewStats` (implicit `true`).
+Index **unic** `(userId, organizationId)`; `organizationId`.
+
+### `emailTokens`
+`userId`, `tokenHash` (**unic**, sha256 al tokenului din link), `expiresAt`.
+Index **TTL** pe `expiresAt`: MongoDB șterge singur tokenurile expirate. La folosire documentul se șterge (o singură folosire).
+
+## Campanii și video
+
+### `campaigns`
+| Câmp | Tip | Note |
+|---|---|---|
+| brandId | → organizations (BRAND) | |
+| festivalId | → organizations (FESTIVAL) \| null | |
+| title, product | string | |
+| discountCode | string \| null | uppercase |
+| targetUrl | string \| null | unde duce `/r/:code` |
+| budget | int (bani) | |
+| cpm | int (bani) | cost la 1000 de afișări, ≥ 1 |
+| requirements[] | `{ id, text, type }` | `type`: `SPOKEN`, `VISUAL`, `ON_SCREEN_TEXT`, `DISCOUNT_CODE`, `HASHTAG`, `OTHER`; `id` unic în campanie |
+| deliverables[] | `{ creatorId, slots[{platform, count}], deadline, fee, expectedViews }` | cel puțin un slot; un influencer o singură dată |
+| status | `DRAFT` \| `ACTIVE` \| `COMPLETED` \| `CANCELLED` | |
+
+Indexuri: `(brandId, createdAt desc)`, `festivalId`, `deliverables.creatorId`.
+
+### `submissions`
+| Câmp | Tip | Note |
+|---|---|---|
+| campaignId, creatorId | ObjectId | |
+| platform | `TIKTOK` \| `INSTAGRAM` \| `YOUTUBE` | |
+| version | int ≥ 1 | altă versiune = document nou |
+| video | `{ path, hash, durationSec }` | sha256; maxim 180 s |
+| status | vezi mai jos | |
+| analysis | `{ requirements[{requirementId, passed, second, evidence, framePath}], highlights[{second, text}], summary, source, model, analyzedAt, error }` \| null | `source`: `AI`, `SAVED` (plasa de siguranță v1/v2), `TEMPLATE`. Toate secundele între 0 și `durationSec` (validat). |
+| score | 0–10 \| null | |
+| sponsorDecision | `{ decision: APPROVED \| CHANGES_REQUESTED, message, at }` \| null | |
+| postLinks[] | `{ url, externalId, postedAt }` | |
+
+Stări: `UPLOADED → ANALYZING → ANALYZED` (sau `ANALYSIS_FAILED`) `→ SENT → APPROVED` sau `CHANGES_REQUESTED`, apoi `APPROVED → POSTED`.
+
+Indexuri: **unic** `(campaignId, creatorId, platform, version)`, `(creatorId, createdAt desc)`, `video.hash`, `status`.
+
+### `connectedAccounts`
+`organizationId`, `platform`, `externalId`, `handle`, `followers`, `accessTokenEnc`, `refreshTokenEnc` (AES-256-GCM cu `TOKEN_ENCRYPTION_KEY`, `select: false`), `expiresAt`, `source`.
+Indexuri: **unic** `(organizationId, platform)`, `(platform, followers desc)`.
+
+### `metricSnapshots`
+`submissionId`, `platform`, `capturedAt`, `views` (obligatoriu), `likes`, `comments`, `shares`, `saves` (`null` = indisponibil; TikTok Display API nu dă salvări), `source`.
+Index: `(submissionId, capturedAt)`.
+
+## Rapoarte și vânzări
+
+### `reports`
+| Câmp | Tip | Note |
+|---|---|---|
+| type | `CAMPAIGN` \| `STAND` | CAMPAIGN cere `campaignId`, STAND cere `standId` |
+| campaignId, submissionId, standId | ObjectId \| null | |
+| brandId, festivalId | ObjectId \| null | copiate pentru verificarea accesului |
+| milestone | `24H` \| `7D` \| `MANUAL` | |
+| data | obiect | cifrele înghețate; aceleași pentru pagină și PDF |
+| score | 0–10 \| null | calculată în cod |
+| pdfPath | string \| null | |
+| status | `PENDING` \| `GENERATING` \| `READY` \| `FAILED` | + `error` |
+
+Indexuri: `(brandId|festivalId|campaignId|standId, createdAt desc)`; **unic parțial** `(submissionId, milestone)` doar pentru `24H`/`7D` (un singur raport automat per postare; `MANUAL` oricâte).
+
+### `salesUploads`
+`brandId`, `standId`, `filePath`, `status` (`PENDING` \| `PROCESSED` \| `FAILED`), `error`, `entries[{ from, to, product, quantity, amount (bani), discountCode }]`.
+Indexuri: `(brandId, createdAt desc)`, `standId`.
+
+### `trackingLinks`
+`code` (**unic**, 4–32 caractere `A-Z a-z 0-9 _ -`), `campaignId`, `creatorId`, `targetUrl` (doar `http(s)://`), `discountCode`, `clicks`.
+Index: `(campaignId, creatorId)`.
+
+## Festival și Live
+
+### `stands`
+`festivalId`, `brandId`, `name`, `x`, `y` (0–1 pe hartă), `fee` (bani), `sensorKeyHash` (bcrypt al `X-Sensor-Key`, `select: false`), `calibration` (factor din numărătoare manuală, implicit 1), `lastSeenAt`.
+Indexuri: `festivalId`, `brandId`.
+
+### `sensorCounts`
+`standId`, `minute` (tăiat automat la începutul minutului, UTC), `count` (int ≥ 0), `source` (`ESP32` \| `SIMULATOR`). Fără adrese MAC.
+Indexuri: **unic** `(standId, minute, source)` (aceeași minută se numără o dată), `minute`.
+
+## Mesaje
+
+### `messages`
+`fromOrgId`, `toOrgId`, `campaignId`, `text`, `aiDrafted`, `readAt`.
+Indexuri: `(toOrgId, createdAt desc)`, `(fromOrgId, createdAt desc)`.
+
+### `contactMessages`
+`name`, `email`, `message`, `createdAt`.

@@ -21,5 +21,8 @@ Adresa de bază: `http://localhost:4000/api` (frontendul trece prin proxy-ul `/a
 - `mongo`: `up` | `down`
 - `redis`: `up` | `down` | `disabled` (`disabled` = `REDIS_URL` gol; nu strică starea `ok`)
 
+## Bază de date
+Modelul de date: `docs/data-model.md`. Indexuri: `npm run db:indexes`.
+
 ## Conturi de test
 Încă nu există (vin la etapa 4, seed).
