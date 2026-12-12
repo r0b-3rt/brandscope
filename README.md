@@ -1,164 +1,314 @@
 # BrandScope
 
-**Proof that the sponsorship worked.**
+### Dovada că sponsorizarea a funcționat.
 
-BrandScope is an AI platform for festivals and the agencies that sell sponsorships. It finds every appearance of a brand in influencer clips, ties it to real data from the festival booth (foot traffic, sales, tracked links) and delivers a report with evidence to each brand within 24 hours.
+> La 19:00, standul Cartofiseria avea **145 de oameni pe oră**.
+> La 19:02, Iulia (185.000 de urmăritori) postează un TikTok din fața standului.
+> La 19:40, standul are **400 de oameni pe oră**, iar brandul vede asta **live**, pe harta festivalului, cu clipul lângă cifră.
+>
+> Asta e BrandScope.
 
-> Available in Romanian and English (RO / EN toggle on every page).
+BrandScope leagă cele trei lucruri pe care industria festivalurilor nu le-a legat niciodată: **clipurile influencerilor**, **oamenii de la stand** și **banii**. Un AI urmărește fiecare clip și verifică dacă brandul apare cum scrie în contract. Un senzor ESP32 de 30 de lei numără traficul la stand, minut cu minut. La final, fiecare brand primește un raport cu notă, dovezi și cifre: cât a costat, cât a adus și dacă merită să mai lucreze cu acel influencer.
+
+**[Prezentarea](https://canva.link/brandscope)** · interfață în română și engleză · rulează complet fără nicio cheie externă (mod demo)
 
 ---
 
-## The problem
+## Cuprins
 
-Festivals sell sponsorships and brands pay for them, but nobody can answer the one question that matters when it is time to renew: **"What did we actually get for our money?"**
+- [Problema](#problema)
+- [Soluția](#soluția)
+- [Momentul „wow”: live-ul festivalului](#momentul-wow-live-ul-festivalului)
+- [Ce primește fiecare](#ce-primește-fiecare)
+- [Fluxul complet](#fluxul-complet)
+- [Nota BrandScope](#nota-brandscope)
+- [Onestitate, din construcție](#onestitate-din-construcție)
+- [Senzorul ESP32](#senzorul-esp32)
+- [Arhitectura](#arhitectura)
+- [Rulează local](#rulează-local)
+- [Conturi demo și scenariul de prezentare](#conturi-demo-și-scenariul-de-prezentare)
+- [API, pe scurt](#api-pe-scurt)
+- [Ce e real și ce e simulat](#ce-e-real-și-ce-e-simulat)
+- [Unde mergem](#unde-mergem)
 
-- Brands get screenshots and vague numbers, weeks later.
-- Influencer clips, booth traffic and sales live in different places and are never connected.
-- Agencies spend days assembling reports by hand, and the numbers cannot be checked.
+---
 
-## What BrandScope does
+## Problema
 
-1. **Detects the brand in every clip.** An AI model (Gemini) watches the influencer's video, checks it against the campaign brief (logo, product, spoken mention, discount code on screen) and returns a checklist with the exact second and a frame as proof.
-2. **Links clips to real data.** Booth traffic (WiFi/BLE counts from an ESP32 sensor), sales uploaded as PDFs, tracked short links and discount codes are put next to each post. The report shows what changed *after* each clip went live.
-3. **Delivers the report in 24 hours.** Each brand gets an interactive report with a 0–10 score, a comparison with what the same reach would have cost as ads (CPM), the evidence frames, and a downloadable PDF. Reports are generated automatically at 24 hours and 7 days after posting, or on demand.
+Festivalurile vând sponsorizări. Brandurile plătesc zeci de mii de lei pe un stand și pe câțiva influenceri. Apoi, la reînnoire, cineva pune întrebarea care contează:
 
-### Honesty by design
+> **„Ce am primit, de fapt, pe banii ăștia?”**
 
-- A number that is not available is shown as **unavailable**, never invented. The score redistributes the weight of missing components instead of guessing.
-- Every figure carries a source (`REAL`, `MOCK`, `MANUAL`, `ESP32`, `SIMULATOR`), and reports mixing demo data are labelled "sample data".
-- Foot traffic is presented as an **estimate** from WiFi/BLE signals, not an exact head count, and a clip is a possible contributor, not a proven cause. Sensor payloads carry no device identifiers (a stray `mac` field is rejected).
-- AI text is checked against the numbers computed by code. Recommendations are scored by code; the AI only phrases the explanation.
+Și nimeni nu are un răspuns serios:
 
-## Three account types
+- **Brandul** primește, după săptămâni, câteva capturi de ecran și „a mers bine”.
+- **Clipurile, traficul de la stand și vânzările** stau în locuri diferite și nu se întâlnesc niciodată.
+- **Agențiile** pierd zile întregi lipind rapoarte în PowerPoint, cu cifre pe care nu le poate verifica nimeni.
+- **Influencerii** buni nu au cum să dovedească că sunt buni. Cei slabi nu au de ce să se teamă.
 
-| Account | What they do |
+Rezultatul: bani alocați după feeling, influenceri aleși după numărul de urmăritori și sponsorizări care nu se reînnoiesc pentru că nimeni nu poate arăta că au funcționat.
+
+## Soluția
+
+BrandScope transformă o sponsorizare dintr-o promisiune într-un **contract verificabil**.
+
+1. **Contractul e clar de la început.** Brandul creează campania (produs, onorariu, ținta de vizualizări, termen, cerințe de tipul „arată codul BEACH20”, „spune numele brandului”). Influencerul o acceptă sau o refuză, cu aceleași câmpuri pe ambele părți.
+2. **AI-ul verifică fiecare clip înainte să fie postat.** Gemini urmărește videoul și răspunde, pentru fiecare cerință, cu **secunda exactă și un cadru ca dovadă**: „✓ codul apare la 0:03”. Brandul aprobă sau cere modificări, cu feedback scris de AI dacă vrea.
+3. **Postarea e urmărită.** Vizualizări, engagement, click-uri pe linkul scurt personal al influencerului, folosiri ale codului de reducere și **traficul de la stand înainte și după clip**.
+4. **Raportul vine singur.** La 24 de ore și la 7 zile după postare (sau oricând, la un click): notă 0–10, comparație cu cât ar fi costat aceeași vizibilitate în reclame plătite, dovezile AI, graficul, concluzia și PDF-ul.
+5. **Decizia următoare e ușoară.** Raportul colaborării adună toate clipurile unui influencer și spune direct: *„Merită o nouă colaborare”* sau *„Mai bine alt influencer”*, apoi **recomandă pe cine să încerci data viitoare**.
+
+## Momentul „wow”: live-ul festivalului
+
+În timpul festivalului, toți cei implicați (organizatorul, brandurile cu stand și ambasadorii) văd **același ecran live**:
+
+- **harta de căldură** a festivalului: unde sunt oamenii acum, stand cu stand;
+- traficul din ultimele 15 minute și din ultima oră, totalul pe 24 de ore, **ora de vârf**;
+- **clasamentul standurilor**;
+- **postările ambasadorilor, în momentul în care apar**, fiecare cu efectul ei: *„înainte: 180 de oameni/oră la stand, după: 420/oră (+133%)”*, la stand și pe tot festivalul.
+
+Totul vine în timp real, prin Socket.IO: senzorul trimite un minut, iar harta se mișcă pe ecranele tuturor.
+
+Apoi, fiecare își vede partea lui:
+
+| | Vede |
 |---|---|
-| **Influencer** | Sees assigned campaigns and requirements, uploads a clip, gets an instant AI checklist, sends it for review, marks it as posted, follows earnings and scores. |
-| **Brand** | Creates campaigns, invites influencers, reviews clips with the AI checklist as evidence, approves or requests changes, reads reports and downloads PDFs, searches influencers and gets recommendations. |
-| **Festival** | Created by the BrandScope team. Sees the live booth heatmap, traffic per stand, brands, influencers (traffic before/after each post), profit, and booth reports. |
+| **Brandul** | standul lui (vizitatori, locul în clasament, cât din festival a trecut pe la el, **cost pe vizitator**), banii (taxa standului + onorariile influencerilor), vânzările cu codul campaniei, ROI, ambasadorii ordonați după traficul adus |
+| **Ambasadorul** | postările lui și ce a adus fiecare, cea mai bună postare, câștigul din festival, **locul lui în clasamentul ambasadorilor** |
+| **Festivalul** | toate standurile, brandurile, influencerii, profitul (taxe − costuri), rapoarte de stand pentru fiecare sponsor |
 
-## The flow
+## Ce primește fiecare
+
+### Brandul
+- Campanii cu contract clar: buget, CPM, cerințe, influenceri invitați, termen de răspuns de 72 de ore.
+- **Review asistat de AI**: checklist cu secundă și cadru, aprobare sau cerere de modificări, feedback scris cu AI.
+- **Rapoarte pe fiecare clip** (24 h, 7 zile, la cerere) și **raportul întregii colaborări** cu un influencer, cu verdict.
+- **Recomandări de influenceri**, alese de cod după nișă, notă, platformă, istoric și reach, cu explicația scrisă de AI.
+- Căutare de influenceri cu filtre, istoricul colaborărilor, PDF pentru fiecare raport.
+- La festival: standul, traficul, banii și ce a adus fiecare ambasador.
+
+### Influencerul (ambasadorul)
+- Invitații cu contractul la vedere: accepți sau refuzi, cu motiv.
+- **Verificare AI înainte de trimitere**: afli în 30 de secunde dacă ți-a scăpat codul de reducere, nu după ce brandul se supără.
+- **Nota BrandScope**: media clipurilor tale, vizibilă brandurilor, care urcă odată cu rezultatele. Un influencer bun are, în sfârșit, o dovadă.
+- Linkul scurt personal, câștigurile pe 30 de zile, calendarul termenelor, rapoartele complete ale clipurilor tale.
+- La festival: ce trafic ai adus și pe ce loc ești între ambasadori.
+
+### Festivalul
+- **Contul îl creează doar echipa BrandScope**; adminul festivalului își alege singur parola și își adaugă colegii (cu sau fără acces la cifre).
+- **Standurile**: le creează pentru branduri, cu poziția pe hartă și taxa, și primește cheia pentru senzorul ESP32 al fiecărui stand.
+- Harta live, traficul pe stand, sponsorii, influencerii (trafic înainte/după fiecare postare), profitul și rapoartele de stand.
+
+## Fluxul complet
 
 ```
-Influencer uploads clip ──► AI checks it against the brief ──► sends for review
-        ▲                                                              │
-        │ requests changes                                             ▼
-        └──────────────────────────── Brand reviews ── approves ──► posted
-                                                                       │
-  ESP32 booth sensors ─┐                                               ▼
-  Sales PDFs ──────────┼──────────────►  Report (24 h / 7 d / on demand) ──► PDF
-  Tracked links/codes ─┘
+                  BRAND                                              INFLUENCER
+   creează campania (contract) ─── invitație pe email ───►  acceptă / refuză
+                                                                    │
+                                                          urcă clipul (MP4/MOV)
+                                                                    │
+                                              AI: verifică fiecare cerință, cu secunda și cadrul
+                                                                    │
+   aprobă / cere modificări ◄──────────── trimite la brand ─────────┘
+            │
+            └──────────────────────────────────────────►  postează și pune linkul
+                                                                    │
+   ESP32 la stand  ─┐                                               ▼
+   vânzări (PDF)   ─┼──►  rapoarte la 24 h · 7 zile · la cerere  ──►  PDF
+   link + cod      ─┘                    │
+                                         ▼
+                 raportul colaborării ──► verdict ──► recomandări de alți influenceri
+                                         │
+                                         ▼
+                          nota influencerului se actualizează singură
 ```
 
-## Tech stack
+## Nota BrandScope
 
-| Layer | Technology |
+Fiecare clip primește o notă **0–10**, calculată în cod (nu de AI), din cinci componente:
+
+| Componentă | Pondere | Ce măsoară |
+|---|---|---|
+| Brief respectat | 25% | câte cerințe din contract au fost găsite în clip |
+| Vizualizări față de țintă | 25% | vizualizări ÷ ținta din contract |
+| Engagement | 20% | (aprecieri + comentarii + distribuiri + salvări) ÷ vizualizări, față de 8% |
+| Cost față de reclame | 20% | vizualizări ÷ câte afișări ar fi cumpărat aceiași bani la CPM-ul brandului |
+| Sentiment | 10% | procentul de comentarii pozitive |
+
+O componentă lipsă **nu se inventează**: ponderea ei se împarte între celelalte, iar raportul spune explicit ce lipsește.
+
+**Nota influencerului** = media notelor clipurilor lui. Fiecare clip contează **o singură dată**, cu raportul lui cel mai complet (7 zile > 24 de ore > acum), ca un raport cerut la un minut după postare să nu strice nimic.
+
+## Onestitate, din construcție
+
+Un produs care vinde *dovezi* nu are voie să inventeze cifre.
+
+- **Fiecare cifră are o sursă**: `REAL`, `MANUAL`, `MOCK`, `ESP32`, `SIMULATOR`. Tot ce nu e real apare etichetat „simulare” / „date de exemplu”.
+- **Ce lipsește apare ca „indisponibil”**, niciodată ca zero sau ca estimare ascunsă.
+- **Textul AI e verificat**: concluziile și recomandările scrise de Gemini sunt respinse dacă folosesc un număr care nu există în datele calculate de cod. AI-ul formulează; codul decide.
+- **Traficul e prezentat ca estimare** (telefoanele își schimbă adresa Bluetooth), iar un clip e „un posibil factor”, nu o cauză dovedită.
+- **Confidențialitate**: senzorul trimite doar numere pe minut. Adresele telefoanelor rămân pe placă, iar serverul refuză orice câmp în plus (un `mac` trimis din greșeală = cerere respinsă).
+
+## Senzorul ESP32
+
+Un ESP32 lângă stand ascultă Bluetooth-ul (pasiv, nu întreabă telefoanele nimic), numără **telefoanele unice din fiecare minut** și trimite numărul la server:
+
+```
+telefoanele din jur ──BLE──► ESP32 la stand ──WiFi / hotspot, o dată pe minut──►
+   POST /api/sensors/<standId>/counts
+   X-Sensor-Key: <cheia standului>
+   {"counts":[{"minute":"2026-12-13T19:05:00Z","count":12}]}
+                                                    │
+                                                    ▼
+          harta live · traficul pe stand · efectul fiecărei postări · rapoarte
+```
+
+- Codul plăcii: [`esp32/brandscope_sensor/brandscope_sensor.ino`](esp32/brandscope_sensor/brandscope_sensor.ino). Completezi WiFi-ul, ID-ul standului și cheia.
+- Fără internet, placa ține până la 120 de minute în coadă și le trimite la reconectare; serverul ignoră minutele duplicate.
+- Precizia se reglează per stand (`calibration`), după o numărătoare manuală.
+- Fără placă: `npm run simulate` trimite trafic realist prin exact același API.
+
+## Arhitectura
+
+```
+ ┌──────────────┐   HTTPS + cookie   ┌──────────────────────────────┐      ┌──────────────┐
+ │  Frontend    │ ─────────────────► │  API  (Express 5, TypeScript) │ ───► │  MongoDB     │
+ │  React 19    │ ◄── Socket.IO ──── │  validare Zod, rate limiting  │      │  (Atlas)     │
+ └──────────────┘                    │                                │      └──────────────┘
+        ▲                            │  BullMQ ──► analiză video      │      ┌──────────────┐
+        │                            │          ──► rapoarte, PDF     │ ───► │  Redis       │
+ ┌──────────────┐  POST /sensors     │                                │      └──────────────┘
+ │  ESP32       │ ─────────────────► │  Gemini · FFmpeg · Playwright  │
+ └──────────────┘                    │  Gmail API · TikTok · YouTube  │
+                                     └──────────────────────────────┘
+```
+
+| Strat | Tehnologie |
 |---|---|
-| Frontend | React 19, TypeScript, Vite, Tailwind CSS v4, React Router, GSAP + ScrollTrigger, Lenis smooth scroll, Recharts, Axios |
-| Backend | Node.js 22, Express 5, TypeScript, Zod validation, Pino logging, Helmet, rate limiting |
-| Database | MongoDB (Mongoose) |
-| Background jobs | BullMQ + Redis (video analysis, report generation) |
-| AI | Google Gemini (`@google/genai`) for video analysis, message drafts and report narration, with deterministic local fallbacks |
-| Video | FFmpeg / ffprobe (validation, resizing, frame extraction) |
-| Reports | Playwright (headless Chromium) renders the report page to PDF |
-| Real time | Socket.IO (live booth traffic and heatmap) |
-| Hardware | ESP32 sensors posting per-minute counts over HTTP (plus a simulator) |
-| Auth | JWT in an httpOnly cookie, bcrypt, email verification, password reset, session revocation |
-| Tests | Vitest + Supertest against a real MongoDB |
-| Deploy | Vercel services config (`vercel.json`), Docker Compose for local MongoDB/Redis |
-
-## Repository layout
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, React Router, GSAP, Lenis, Recharts |
+| Backend | Node.js 22, Express 5, TypeScript, Zod, Pino, Helmet, rate limiting stocat în MongoDB |
+| Bază de date | MongoDB (Mongoose), local în Docker sau MongoDB Atlas |
+| Cozi | BullMQ + Redis (analiza clipurilor, generarea rapoartelor) |
+| AI | Google Gemini: analiză video, ciorne de feedback, concluziile rapoartelor, explicația recomandărilor; fallback local pentru toate |
+| Video | FFmpeg / ffprobe: validare, redimensionare, cadrele-dovadă |
+| PDF | Playwright (Chromium headless) |
+| Timp real | Socket.IO: trafic, hartă, postări noi |
+| Hardware | ESP32 (BLE), plus simulator |
+| Autentificare | JWT în cookie httpOnly, bcrypt, confirmare email, resetare parolă, revocarea sesiunilor, reguli de parolă (opțional Have I Been Pwned) |
+| Email | SMTP local, Gmail API pe HTTPS în producție |
+| Teste | Vitest + Supertest pe MongoDB real: **142 de teste**, inclusiv o repetiție completă a demo-ului |
+| Găzduire | Frontend pe Vercel, backend în Docker pe Railway, MongoDB Atlas |
 
 ```
 brandscope/
-├── frontend/            React app (landing page, auth, dashboards, campaign workspace)
-│   └── src/
-│       ├── app/             App routes and the signed-in page switch
-│       ├── features/        One folder per section
-│       │   ├── landing/     intro, hero, what-we-do, how-it-works, contact
-│       │   ├── auth/        Sign up, login, password reset, session
-│       │   ├── dashboard/   Widgets shared by the dashboards (table, calendar, chart)
-│       │   ├── influencer/  Influencer pages and API
-│       │   ├── sponsor/     Brand pages and API
-│       │   └── campaigns/   Campaign workspace, reports, collaboration, contract
-│       ├── shared/          components, layout, lib, i18n (RO/EN)
-│       └── styles/          Global CSS (Tailwind)
-├── backend/             Express API
-│   ├── src/
-│   │   ├── modules/     One folder per domain: auth, campaigns, submissions, reports,
-│   │   │                search, sensors, live, festival, sales-data, messages, ai, ...
-│   │   ├── integrations/ Gemini, FFmpeg, PDF, TikTok, YouTube, Instagram, email, storage
-│   │   ├── jobs/        BullMQ queues, workers and processors
-│   │   ├── realtime/    Socket.IO
-│   │   ├── core/        Config, middleware, shared utilities (metrics, dates)
-│   │   ├── db/          Connection and demo seed data
-│   │   └── templates/   Email and report templates
-│   ├── scripts/         seed, traffic simulator, festival account creation, demo videos
-│   ├── storage/         Private files (videos, PDFs), git-ignored
-│   └── tests/           Unit and integration tests
-├── docs/                API reference, data model, demo script, development log
-├── docker-compose.yml   MongoDB (and Redis with `--profile jobs`)
-└── vercel.json          Frontend + backend deployment
+├── frontend/              aplicația React (landing, autentificare, dashboard-uri, workspace-ul campaniei)
+├── backend/
+│   ├── src/modules/       câte un folder pe domeniu: auth, admin, campaigns, submissions, reports,
+│   │                      search, simulation, live, festival, sensors, sales-data, tracking, ...
+│   ├── src/integrations/  Gemini, FFmpeg, PDF, email, TikTok, YouTube, stocare
+│   ├── src/jobs/          cozile și procesatoarele BullMQ
+│   ├── src/realtime/      Socket.IO
+│   ├── scripts/           seed, simulator de trafic, create-admin, create-festival
+│   └── tests/             teste unitare și de integrare
+├── esp32/                 codul senzorului
+├── docs/                  API, modelul de date, scenariul de demo, deploy
+└── docker-compose.yml     MongoDB și Redis pentru dezvoltare
 ```
 
-## Run it locally
+## Rulează local
 
-Requirements: Node.js 22+, Docker, FFmpeg. Chromium is only needed for PDF reports (`PLAYWRIGHT_CHROMIUM_PATH`).
+Ai nevoie de Node.js 22+, Docker și FFmpeg. Chromium e necesar doar pentru PDF-uri.
 
 ```bash
-# 1. Databases
-docker compose --profile jobs up -d        # MongoDB + Redis
+# 1. MongoDB + Redis
+docker compose --profile jobs up -d
 
-# 2. Backend (http://localhost:4000)
+# 2. Backend → http://localhost:4000/api
 cd backend
-cp .env.example .env                        # then fill JWT_SECRET and TOKEN_ENCRYPTION_KEY
+cp .env.example .env        # completează JWT_SECRET și TOKEN_ENCRYPTION_KEY (comanda e în fișier)
 npm install
-npm run seed                                # demo accounts and data
+npm run seed                # conturi și date demo
 npm run dev
 
-# 3. Frontend (http://localhost:5173)
+# 3. Frontend → http://localhost:5173
 cd ../frontend
 npm install
 npm run dev
 ```
 
-The API works with no external keys: `DATA_MODE=mock` (default) uses sample metrics, and the AI features fall back to local templates. Set `GEMINI_API_KEY` to enable live video analysis. Without SMTP settings, verification and reset links are printed in the server console.
+**Fără nicio cheie externă, totul merge.** `DATA_MODE=mock` (implicit) folosește cifre simulate, iar AI-ul cade pe texte generate local. Cu `GEMINI_API_KEY` pornește analiza video reală. Fără email configurat, linkurile de confirmare apar în consola serverului.
 
-### Demo accounts (after `npm run seed`)
-
-| Role | Email | Password |
+| Unde | Comandă | Ce face |
 |---|---|---|
-| Festival | `festival@demo.brandscope.ro` | `BEACH-DEMO-2026` |
-| Brand | `cartofiseria@demo.brandscope.ro` | `demo1234` |
-| Influencer | `iulia@demo.brandscope.ro` | `demo1234` |
+| `backend` | `npm test` | toate testele (cu MongoDB pornit) |
+| `backend` | `npm run typecheck` · `npm run build` | verificarea tipurilor · build de producție |
+| `backend` | `npm run simulate` | simulează senzorii tuturor standurilor |
+| `backend` | `npm run simulate -- --boost cartofiseria` | triplează traficul unui stand, ca după o postare |
+| `backend` | `npm run create-admin -- --email tu@email.ro` | primul admin BrandScope (singura cale) |
+| `backend` | `npm run create-festival -- --email x@y.ro --name "Festival"` | festival nou din terminal |
+| `frontend` | `npm run build` · `npm run lint` | build · lint |
 
-For the live booth map, run the sensor simulator in another terminal: `npm run simulate` (in `backend/`).
-The full demo script, in presentation order, is in [`docs/demo.md`](docs/demo.md).
+## Conturi demo și scenariul de prezentare
 
-### Useful commands
+După `npm run seed`:
 
-| Where | Command | What it does |
+| Rol | Email | Parolă |
 |---|---|---|
-| `backend` | `npm test` | Unit and integration tests (including a full end-to-end demo rehearsal) |
-| `backend` | `npm run typecheck` / `npm run build` | Type check / production build |
-| `backend` | `npm run simulate -- --boost cartofiseria` | Triples traffic at one booth, as after a post |
-| `backend` | `npm run create-festival` | Creates a festival account (festival accounts are never self-service) |
-| `frontend` | `npm run build` | Type check and production build |
-| `frontend` | `npm run lint` | Oxlint |
+| Festival („Beach, Please!”) | `festival@demo.brandscope.ro` | `BEACH-DEMO-2026` |
+| Brand (Cartofiseria) | `cartofiseria@demo.brandscope.ro` | `demo1234` |
+| Influencer (Iulia SCS) | `iulia@demo.brandscope.ro` | `demo1234` |
 
-## Documentation
+**Demo-ul în 3 minute:**
 
-- [`docs/api.md`](docs/api.md): every endpoint, request and response, error format
-- [`docs/data-model.md`](docs/data-model.md): MongoDB collections, indexes and rules
-- [`docs/demo.md`](docs/demo.md): rehearsed demo scenario and troubleshooting
-- [`docs/progress.md`](docs/progress.md): development log, decisions and what is verified
+1. **Brandul** deschide campania „Weekendul final la Cartofiseria” și contractul cu Iulia.
+2. **Iulia** urcă clipul. În câteva secunde, AI-ul arată: „✓ numele Cartofiseria la 0:01, ✓ standul la 0:02, ✓ codul FINAL15 la 0:03”, cu cadrele-dovadă.
+3. **Brandul** aprobă. **Iulia** pune linkul: „Am postat”.
+4. **Brandul** apasă „Generează raport” → „La 7 zile”: nota, graficul vizualizărilor, comparația cu reclamele, click-uri, vânzări cu cod, concluzia.
+5. **Raportul colaborării**: „Merită o nouă colaborare”, plus trei influenceri recomandați pentru campania următoare.
+6. **Live-ul festivalului**: harta se mișcă (`npm run simulate -- --boost cartofiseria`), postarea apare pe grafic, iar traficul de la stand sare.
 
-## Status
+Scenariul complet, cu soluții pentru ce poate merge prost: [`docs/demo.md`](docs/demo.md).
 
-Working end to end in demo mode: accounts and email verification, campaigns, clip upload with AI analysis, review and approval, posting, reports and PDFs, search and recommendations, festival live map and booth reports, RO/EN interface.
+## API, pe scurt
 
-Not finished yet: live TikTok metric collection (sandbox access pending), real ESP32 hardware in the field (the API is ready, a simulator stands in), and the brand and festival dashboards beyond the current pages.
+Toate răspunsurile au forma `{ "data": ... }` sau `{ "error": { "code", "message", "details" } }`. Lista completă: [`docs/api.md`](docs/api.md).
+
+| Zonă | Prefix | Exemple |
+|---|---|---|
+| Autentificare | `/api/auth` | `signup`, `verify-email`, `login`, `forgot-password`, `reset-password`, `activate` |
+| Brand | `/api/sponsor` | campanii, invitații, review clipuri, rapoarte (`horizon: NOW / 24H / 7D`), PDF, colaborări, recomandări, căutare, festivaluri |
+| Influencer | `/api/influencer` | invitații, urcare clip, „Am postat”, rapoarte, colaborare, festivaluri |
+| Festival | `/api/festival` | dashboard, standuri și chei ESP32, colegi, sponsori, influenceri, rapoarte de stand |
+| Live (comun) | `/api/live` | festivalurile mele, harta, traficul cu postările marcate, efectul postărilor |
+| Admin BrandScope | `/api/admin` | creare festival, listă, retrimiterea linkului de activare |
+| Senzori | `/api/sensors` | `POST /:standId/counts` cu `X-Sensor-Key` |
+| Timp real | Socket.IO | `live:join` → `traffic:update`, `heatmap:update`, `post:new` |
+
+## Ce e real și ce e simulat
+
+Preferăm să spunem exact unde suntem:
+
+| Funcționează real | Simulat (până la acces / hardware) |
+|---|---|
+| Conturi, email (Gmail API), sesiuni, parole | Cifrele postărilor de pe TikTok/Instagram: fiecare postare primește un **scenariu de performanță** din baza de date („A explodat”, „Pe țintă”, „Pornire lentă, crește”, „Controversat”...), care evoluează realist în timp. Contul de developer TikTok e în curs de aprobare. |
+| Campanii, contracte, invitații, termene | Traficul de la standuri, cât nu avem plăci la un festival real (simulatorul folosește același API ca ESP32-ul) |
+| Analiza video cu Gemini, cu secunde și cadre reale | Vânzările din fișierele demo |
+| Rapoarte, note, PDF-uri, recomandări | |
+| Live, hartă, efectul postărilor, senzorul ESP32 (API + cod placă) | |
+
+Când contul TikTok e aprobat și plăcile sunt la standuri, schimbăm `DATA_MODE=live` și **aceleași ecrane** se umplu cu date reale. Nu se rescrie nimic.
+
+## Unde mergem
+
+- **Date reale de pe platforme**: TikTok Display API și Instagram Graph, cu reîmprospătare automată.
+- **Senzori în teren**: calibrare ghidată, alertă când un stand iese offline.
+- **Vânzări direct din casa de marcat**, în loc de PDF.
+- **Piața de ambasadori**: nota BrandScope ca CV public al influencerului, iar brandurile găsesc creatori după rezultate dovedite, nu după urmăritori.
+
+**Modelul de business pe care îl propunem**: festivalul plătește o licență pe ediție (include senzorii și rapoartele pentru toți sponsorii lui), iar brandurile care lucrează cu influenceri și în afara festivalurilor plătesc pe campanie. Festivalul are un argument nou la vânzarea sponsorizărilor: *„la noi primiți dovada”*.
 
 ---
 
-**LINK PREZENTARE:** https://canva.link/brandscope
+**BrandScope**: pentru că „a mers bine” nu e o cifră.
+
+[Prezentarea](https://canva.link/brandscope) · [API](docs/api.md) · [Modelul de date](docs/data-model.md) · [Demo](docs/demo.md) · [Deploy](docs/deploy-render.md)
