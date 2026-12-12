@@ -2,9 +2,8 @@ import { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import AuthShell from "../components/auth/AuthShell";
 import FormAlert from "../components/auth/FormAlert";
-import { errorMessage } from "../lib/api";
+import { useI18n } from "../i18n/LanguageContext";
 import { useAuth } from "../lib/AuthContext";
-import { ORG_LABEL } from "../lib/auth";
 import FullDashboardSkeleton from "../components/dashboard/DashboardSkeleton";
 import InfluencerDashboardPage from "./influencer/InfluencerDashboardPage";
 import SponsorCampaignsPage from "./sponsor/SponsorCampaignsPage";
@@ -14,6 +13,7 @@ import SponsorDashboardPage from "./sponsor/SponsorDashboardPage";
 export default function AccountPage({ section = "dashboard" }: { section?: "dashboard" | "campaigns" }) {
     const { user, loading, signOut } = useAuth();
     const navigate = useNavigate();
+    const { t, apiError } = useI18n();
     const [error, setError] = useState("");
 
     // cât verificăm sesiunea (de exemplu la reîncărcarea paginii), arătăm scheletul dashboard-ului, nu un ecran gol
@@ -25,9 +25,9 @@ export default function AccountPage({ section = "dashboard" }: { section?: "dash
     if (user.organization.type === "BRAND") return section === "campaigns" ? <SponsorCampaignsPage /> : <SponsorDashboardPage />;
 
     const rows: [string, string][] = [
-        ["Tip de cont", ORG_LABEL[user.organization.type]],
-        ["Nume", user.organization.name],
-        ["Email", user.user.email],
+        [t.account.rows.type, t.account.orgLabels[user.organization.type]],
+        [t.account.rows.name, user.organization.name],
+        [t.account.rows.email, user.user.email],
     ];
 
     const onSignOut = async () => {
@@ -35,17 +35,17 @@ export default function AccountPage({ section = "dashboard" }: { section?: "dash
             await signOut();
             navigate("/", { replace: true });
         } catch (err) {
-            setError(errorMessage(err));
+            setError(apiError(err));
         }
     };
 
     return (
-        <AuthShell other={{ label: "Acasă", to: "/" }}>
+        <AuthShell other={{ label: t.auth.home, to: "/" }}>
             <div className="flex flex-col gap-2">
                 <h1 className="font-heading text-4xl font-extrabold leading-none tracking-tighter sm:text-5xl">
-                    Salut, {user.organization.name}<span className="text-accent">.</span>
+                    {t.account.greeting}, {user.organization.name}<span className="text-accent">.</span>
                 </h1>
-                <p className="text-base text-paper/60">Ești autentificat. Pagina contului tău vine în curând.</p>
+                <p className="text-base text-paper/60">{t.account.signedIn}</p>
             </div>
 
             <dl className="flex flex-col divide-y divide-paper/10 rounded-xl border border-paper/15">
@@ -63,7 +63,7 @@ export default function AccountPage({ section = "dashboard" }: { section?: "dash
                 onClick={onSignOut}
                 className="inline-flex h-14 w-full items-center justify-center rounded-xl border border-paper/20 px-8 text-base font-medium transition-colors hover:border-accent"
             >
-                Deconectează-te
+                {t.account.signOut}
             </button>
         </AuthShell>
     );

@@ -2,15 +2,16 @@ import { useMemo, useState } from "react";
 import type { Campaign } from "../../lib/influencer";
 import { campaignProgress } from "../../lib/influencer";
 import { dayKey, daysUntil, formatDay } from "../../lib/format";
+import { useI18n } from "../../i18n/LanguageContext";
 import Card from "./Card";
 
-const WEEKDAYS = ["L", "Ma", "Mi", "J", "V", "S", "D"];
-const MONTH = new Intl.DateTimeFormat("ro-RO", { month: "long", year: "numeric" });
 
 type Due = { id: string; title: string; brand: string; key: string; date: string; open: boolean; remaining: number };
 
 // Calendarul termenelor: zilele în care se termină o campanie. Verde = mai ai clipuri de livrat, gri = deja predat.
 export default function DeadlineCalendar({ campaigns }: { campaigns: Campaign[] }) {
+    const { t } = useI18n();
+    const MONTH = new Intl.DateTimeFormat(t.locale, { month: "long", year: "numeric" });
     const today = new Date();
     const [cursor, setCursor] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
     const [selected, setSelected] = useState<string | null>(null);
@@ -46,18 +47,18 @@ export default function DeadlineCalendar({ campaigns }: { campaigns: Campaign[] 
     return (
         <Card className="flex flex-col gap-4">
             <div className="flex items-center justify-between">
-                <button type="button" aria-label="Luna anterioară" onClick={() => setCursor(new Date(year, month - 1, 1))} className="grid size-9 place-items-center rounded-full text-lg transition-colors hover:bg-paper/10">
+                <button type="button" aria-label={t.calendar.prev} onClick={() => setCursor(new Date(year, month - 1, 1))} className="grid size-9 place-items-center rounded-full text-lg transition-colors hover:bg-paper/10">
                     ‹
                 </button>
                 <p className="text-base font-semibold capitalize">{MONTH.format(cursor)}</p>
-                <button type="button" aria-label="Luna următoare" onClick={() => setCursor(new Date(year, month + 1, 1))} className="grid size-9 place-items-center rounded-full text-lg transition-colors hover:bg-paper/10">
+                <button type="button" aria-label={t.calendar.next} onClick={() => setCursor(new Date(year, month + 1, 1))} className="grid size-9 place-items-center rounded-full text-lg transition-colors hover:bg-paper/10">
                     ›
                 </button>
             </div>
 
             <div className="grid grid-cols-7 gap-y-1 text-center text-xs">
-                {WEEKDAYS.map(w => (
-                    <span key={w} className="py-1 font-medium text-paper/40">
+                {t.calendar.weekdays.map((w, i) => (
+                    <span key={i} className="py-1 font-medium text-paper/40">
                         {w}
                     </span>
                 ))}
@@ -95,10 +96,10 @@ export default function DeadlineCalendar({ campaigns }: { campaigns: Campaign[] 
 
             <div className="flex flex-col gap-2 border-t border-paper/10 pt-4">
                 <p className="text-xs font-medium uppercase tracking-widest text-paper/50">
-                    {selected ? `Termene pe ${formatDay(selected + "T12:00:00Z")}` : "Termene apropiate"}
+                    {selected ? t.calendar.onDay(formatDay(selected + "T12:00:00Z")) : t.calendar.upcoming}
                 </p>
                 {list.length === 0 ? (
-                    <p className="text-sm text-paper/50">{selected ? "Niciun termen în ziua asta." : "Nu ai termene în așteptare."}</p>
+                    <p className="text-sm text-paper/50">{selected ? t.calendar.noneDay : t.calendar.noneUpcoming}</p>
                 ) : (
                     <ul className="flex flex-col gap-2">
                         {list.map(d => {
@@ -110,7 +111,7 @@ export default function DeadlineCalendar({ campaigns }: { campaigns: Campaign[] 
                                         <p className="truncate text-xs text-paper/50">{d.brand}</p>
                                     </div>
                                     <p className={`shrink-0 text-xs font-medium ${d.open ? "text-paper" : "text-paper/40"}`}>
-                                        {!d.open ? "Predat" : left < 0 ? "Depășit" : left === 0 ? "Azi" : `În ${left} ${left === 1 ? "zi" : "zile"}`}
+                                        {!d.open ? t.calendar.handedIn : left < 0 ? t.calendar.overdue : left === 0 ? t.calendar.today : t.calendar.inDays(left)}
                                     </p>
                                 </li>
                             );

@@ -3,40 +3,19 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { hoverProps } from "../lib/cardHover";
+import { useI18n } from "../i18n/LanguageContext";
 import { HERO_SPEED, REVEAL_HIDDEN, REVEAL_SHOWN } from "../lib/motion";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
-// 4 pași: două surse de date, AI-ul care le leagă, raportul pentru sponsor.
-// Primul rând e 55/45, al doilea 35/65 (cel mare e rezultatul: raportul sponsorului).
-const BOXES = [
-    {
-        n: "01",
-        title: "Festivalul aduce datele de la stand",
-        text: "Echipa BrandScope creează contul. Festivalul urmărește traficul în timp real și încarcă vânzările sponsorilor.",
-    },
-    {
-        n: "02",
-        title: "Influencerul aduce clipurile",
-        text: "Își conectează TikTok, Instagram și YouTube și urmează cerințele campaniei.",
-    },
-    {
-        n: "03",
-        title: "AI-ul leagă totul",
-        text: "Găsește brandul în clipuri și îl pune lângă traficul și vânzările de la stand.",
-    },
-    {
-        n: "04",
-        title: "Sponsorul primește dovada",
-        text: "Un raport interactiv, descărcabil în PDF, în 24 de ore, cu oferta de reînnoire gata de trimis.",
-    },
-];
 
 // `magnetic` + `.edge-glow` (din index.css) = același arc luminos pe border ca la butoane; la hover crește la 103% (cu GSAP, ca să meargă împreună cu animația de intrare)
 const boxClass =
     "magnetic relative flex cursor-pointer min-h-48 flex-col gap-6 rounded-3xl border border-paper/15 p-6 transition-colors duration-300 hover:z-10 hover:bg-white/5 sm:p-8";
 
-function Box({ n, title, text }: (typeof BOXES)[number]) {
+type BoxData = { n: string; title: string; text: string };
+
+function Box({ n, title, text }: BoxData) {
     return (
         <div data-hw-box className={boxClass} {...hoverProps}>
             <span aria-hidden="true" className="edge-glow" />
@@ -48,6 +27,8 @@ function Box({ n, title, text }: (typeof BOXES)[number]) {
 }
 
 export default function HowItWorks() {
+    const { t } = useI18n();
+    const BOXES: BoxData[] = t.how.boxes.map((b, i) => ({ n: `0${i + 1}`, ...b }));
     const ref = useRef<HTMLElement>(null);
 
     // la intrarea în ecran: titlul și paragraful apar lateral, apoi chenarele urcă pe rând; se reia la fiecare revenire
@@ -100,13 +81,12 @@ export default function HowItWorks() {
                         data-hw-title
                         className="font-heading text-[7.4vw] font-extrabold sm:text-[clamp(2.25rem,4.4vw,4.5rem)] lg:shrink-0 leading-[0.95] tracking-tighter"
                     >
-                        Cum
+                        {t.how.titleLines[0]}
                         <br />
-                        funcționează<span className="text-accent">?</span>
+                        {t.how.titleLines[1]}<span className="text-accent">{t.how.mark}</span>
                     </h2>
                     <p data-hw-text className="max-w-xs text-base text-paper/60 sm:text-lg lg:max-w-3xl lg:flex-1 lg:text-right">
-                        Trei tipuri de cont, un singur circuit: festivalul și influencerii aduc datele, AI-ul le leagă, iar
-                        sponsorul primește raportul cu dovezi.
+                        {t.how.intro}
                     </p>
                 </div>
 

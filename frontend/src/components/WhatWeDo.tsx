@@ -3,28 +3,12 @@ import type { ReactNode } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
+import { useI18n } from "../i18n/LanguageContext";
 import { HERO_VISIBILITY_EVENT } from "../hooks/replayOnView";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 // Exact 3 pași. Cardul stă pe rând stânga → dreapta → stânga, iar textul e mereu pe partea opusă.
-const STEPS = [
-    {
-        eyebrow: "Primul pas",
-        title: "Detectăm brandul în fiecare clip.",
-        text: "AI-ul găsește logo, produs, mențiune și sentiment în clipurile publicului și ale creatorilor.",
-    },
-    {
-        eyebrow: "Al doilea pas",
-        title: "Legăm clipurile de datele reale.",
-        text: "Punem alături traficul de la stand, cashless-ul și vânzările din PDF-uri, ca să vezi ce a adus fiecare apariție.",
-    },
-    {
-        eyebrow: "Al treilea pas",
-        title: "Livrăm raportul în 24 de ore.",
-        text: "Fiecare sponsor primește un raport cu dovezi, interactiv și descărcabil în PDF, plus oferta de reînnoire.",
-    },
-];
 
 // Fața unui card: etichetă sus, numărul mare la mijloc. (Ilustrațiile vin mai târziu.)
 function CardFace({ n, label }: { n: string; label: string }) {
@@ -154,6 +138,8 @@ function build(track: HTMLElement) {
 }
 
 export default function WhatWeDo({ hero }: { hero: ReactNode }) {
+    const { t, lang } = useI18n();
+    const STEPS = t.whatWeDo.steps;
     const ref = useRef<HTMLElement>(null);
 
     useGSAP(
@@ -234,8 +220,8 @@ export default function WhatWeDo({ hero }: { hero: ReactNode }) {
 
                 {/* titlul mare */}
                 <div data-heading className="absolute inset-0 grid place-items-center">
-                    <h2 className="font-heading whitespace-nowrap text-[min(12vw,11rem)] font-extrabold leading-none tracking-tighter">
-                        Ce face<span className="text-accent">?</span>
+                    <h2 className={`font-heading whitespace-nowrap ${lang === "en" ? "text-[min(8.4vw,8rem)]" : "text-[min(12vw,11rem)]"} font-extrabold leading-none tracking-tighter`}>
+                        {t.whatWeDo.heading}<span className="text-accent">{t.whatWeDo.mark}</span>
                     </h2>
                 </div>
 
@@ -270,15 +256,15 @@ export default function WhatWeDo({ hero }: { hero: ReactNode }) {
                     <div data-flip className="relative size-full [transform-style:preserve-3d]">
                         <div className={faceClass}>
                             <div data-f1 className="absolute inset-0">
-                                <CardFace n="01" label="Detecție" />
+                                <CardFace n="01" label={t.whatWeDo.faces[0]} />
                             </div>
                             <div data-f3 className="absolute inset-0">
-                                <CardFace n="03" label="Raport" />
+                                <CardFace n="03" label={t.whatWeDo.faces[2]} />
                             </div>
                             <div className="card-glare" />
                         </div>
                         <div className={`${faceClass} [transform:rotateY(180deg)]`}>
-                            <CardFace n="02" label="Date" />
+                            <CardFace n="02" label={t.whatWeDo.faces[1]} />
                             <div className="card-glare card-glare-back" />
                         </div>
                     </div>

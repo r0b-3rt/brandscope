@@ -3,11 +3,13 @@ import { Link } from "react-router-dom";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { replayOnView } from "../hooks/replayOnView";
+import { useI18n } from "../i18n/LanguageContext";
 import { HERO_SPEED, REVEAL_HIDDEN, REVEAL_SHOWN } from "../lib/motion";
 
 gsap.registerPlugin(useGSAP);
 
 export default function HeroCopy() {
+    const { t } = useI18n();
     const ref = useRef<HTMLDivElement>(null);
 
     useGSAP(
@@ -49,8 +51,7 @@ export default function HeroCopy() {
                 data-copy-text
                 className="max-w-4xl font-heading text-base font-semibold leading-snug text-paper/50 sm:text-xl"
             >
-                Dovada că sponsorizarea a funcționat. Găsim automat fiecare apariție a brandului în clipuri, o legăm de
-                datele de la stand și livrăm raportul fiecărui sponsor în 24 de ore.
+                {t.hero.tagline}
             </p>
         </div>
     );

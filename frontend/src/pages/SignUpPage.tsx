@@ -4,19 +4,19 @@ import { Link, NavLink, Navigate, useParams } from "react-router-dom";
 import AuthShell, { SubmitButton, linkClass } from "../components/auth/AuthShell";
 import Field from "../components/auth/Field";
 import FormAlert from "../components/auth/FormAlert";
-import { errorMessage, fieldErrors } from "../lib/api";
+import { fieldErrors } from "../lib/api";
+import { useI18n } from "../i18n/LanguageContext";
 import { PASSWORD_MIN, isEmail, resendVerification, signUp } from "../lib/auth";
 import type { Role } from "../lib/auth";
 
-const ROLES: { key: Role; label: string; hint: string; nameLabel: string; nameHint: string }[] = [
-    { key: "influencer", label: "Influencer", hint: "Vezi campaniile, ce ai de făcut și cum a mers fiecare clip.", nameLabel: "Nume de creator", nameHint: "Numele sub care apari pe platforme." },
-    { key: "sponsor", label: "Sponsor", hint: "Urmărești campaniile, primești rapoarte și cauți influenceri.", nameLabel: "Numele brandului", nameHint: "Numele brandului pe care îl sponsorizezi." },
-];
+const ROLE_KEYS: Role[] = ["influencer", "sponsor"];
 
 const RESEND_SECONDS = 30;
 
 export default function SignUpPage() {
     const { role } = useParams();
+    const { t, apiError } = useI18n();
+    const ROLES = ROLE_KEYS.map(key => ({ key, ...t.signup.roles[key] }));
     const current = ROLES.find(r => r.key === role);
 
     const [email, setEmail] = useState("");
@@ -41,9 +41,9 @@ export default function SignUpPage() {
     const onSubmit = async (e: FormEvent) => {
         e.preventDefault();
         const next: typeof errors = {};
-        if (name.trim().length < 2) next.organizationName = "Numele trebuie să aibă cel puțin 2 caractere.";
-        if (!isEmail(email)) next.email = "Introdu o adresă de email validă.";
-        if (password.length < PASSWORD_MIN) next.password = `Parola trebuie să aibă cel puțin ${PASSWORD_MIN} caractere.`;
+        if (name.trim().length < 2) next.organizationName = t.signup.nameMin;
+        if (!isEmail(email)) next.email = t.auth.validEmail;
+        if (password.length < PASSWORD_MIN) next.password = t.auth.passwordMin(PASSWORD_MIN);
         setErrors(next);
         setFormError("");
         if (Object.keys(next).length) return;
@@ -57,7 +57,7 @@ export default function SignUpPage() {
             // erorile de validare ale serverului (ex. parolă prea des folosită) apar sub câmpul lor
             const fields = fieldErrors(err);
             if (Object.keys(fields).length) setErrors(fields);
-            else setFormError(errorMessage(err));
+            else setFormError(apiError(err));
         } finally {
             setLoading(false);
         }
@@ -71,21 +71,22 @@ export default function SignUpPage() {
             setResent(true);
             setCooldown(RESEND_SECONDS);
         } catch (err) {
-            setFormError(errorMessage(err));
+            setFormError(apiError(err));
         }
     };
 
     return (
-        <AuthShell other={{ label: "Login", to: "/login" }}>
+        <AuthShell other={{ label: t.auth.loginLink, to: "/login" }}>
             {verifying ? (
                 <>
                     <div className="flex flex-col gap-2">
                         <h1 className="font-heading text-4xl font-extrabold leading-none tracking-tighter sm:text-5xl">
-                            Verifică-ți emailul<span className="text-accent">.</span>
+                            {t.signup.verifyTitle}<span className="text-accent">.</span>
                         </h1>
                         <p className="text-base text-paper/60">
-                            Ți-am trimis un link de confirmare la <span className="text-paper">{email.trim()}</span>. Apasă pe el
-                            ca să-ți activezi contul de {current.label.toLowerCase()}.
+                            {t.signup.verifyText(email.trim(), current.label.toLowerCase()).before}
+                            <span className="text-paper">{email.trim()}</span>
+                            {t.signup.verifyText(email.trim(), current.label.toLowerCase()).after}
                         </p>
                     </div>
 
@@ -95,20 +96,20 @@ export default function SignUpPage() {
                         disabled={cooldown > 0}
                         className="inline-flex h-14 w-full items-center justify-center rounded-xl border border-paper/20 px-8 text-base font-medium transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-paper/20"
                     >
-                        {cooldown > 0 ? `Retrimite emailul (${cooldown}s)` : "Retrimite emailul"}
+                        {cooldown > 0 ? t.signup.resendIn(cooldown) : t.signup.resendNow}
                     </button>
-                    {resent && <p className="-mt-3 text-sm text-paper/50">Am trimis din nou emailul.</p>}
+                    {resent && <p className="-mt-3 text-sm text-paper/50">{t.signup.resent}</p>}
                     {formError && <FormAlert>{formError}</FormAlert>}
 
                     <div className="flex flex-col gap-2 border-t border-paper/10 pt-6 text-sm text-paper/60">
                         <p>
-                            Ai confirmat deja?{" "}
+                            {t.signup.confirmedAlready}{" "}
                             <Link to="/login" className={linkClass}>
-                                Mergi la login
+                                {t.signup.goLogin}
                             </Link>
                         </p>
                         <button type="button" onClick={() => setVerifying(false)} className="w-fit text-left underline underline-offset-4 transition-colors hover:text-accent">
-                            Ai greșit emailul? Schimbă-l
+                            {t.signup.wrongEmail}
                         </button>
                     </div>
                 </>
@@ -116,13 +117,13 @@ export default function SignUpPage() {
                 <>
                     <div className="flex flex-col gap-2">
                         <h1 className="font-heading text-4xl font-extrabold leading-none tracking-tighter sm:text-5xl">
-                            Creează cont<span className="text-accent">.</span>
+                            {t.signup.title}<span className="text-accent">.</span>
                         </h1>
                         <p className="text-base text-paper/60">{current.hint}</p>
                     </div>
 
                     {/* tipul de cont: Influencer sau Sponsor */}
-                    <div role="tablist" aria-label="Tipul de cont" className="grid grid-cols-2 gap-1 rounded-xl border border-paper/15 p-1">
+                    <div role="tablist" aria-label={t.signup.accountType} className="grid grid-cols-2 gap-1 rounded-xl border border-paper/15 p-1">
                         {ROLES.map(r => (
                             <NavLink
                                 key={r.key}
@@ -154,9 +155,9 @@ export default function SignUpPage() {
                             autoComplete="organization"
                             autoFocus
                         />
-                        <Field label="Email" name="email" type="email" value={email} onChange={v => { setEmail(v); setErrors(e => ({ ...e, email: undefined })); }} error={errors.email} autoComplete="email" />
+                        <Field label={t.auth.email} name="email" type="email" value={email} onChange={v => { setEmail(v); setErrors(e => ({ ...e, email: undefined })); }} error={errors.email} autoComplete="email" />
                         <Field
-                            label="Parolă"
+                            label={t.auth.password}
                             name="password"
                             type="password"
                             value={password}
@@ -165,15 +166,15 @@ export default function SignUpPage() {
                                 setErrors(e => ({ ...e, password: undefined }));
                             }}
                             error={errors.password}
-                            hint={`Cel puțin ${PASSWORD_MIN} caractere.`}
+                            hint={t.auth.passwordHint(PASSWORD_MIN)}
                             autoComplete="new-password"
                         />
                         {formError && <FormAlert>{formError}</FormAlert>}
-                        <SubmitButton loading={loading}>Creează cont de {current.label.toLowerCase()}</SubmitButton>
+                        <SubmitButton loading={loading}>{t.signup.submit(current.label.toLowerCase())}</SubmitButton>
                     </form>
 
                     <div className="flex flex-col gap-2 border-t border-paper/10 pt-6 text-sm text-paper/60">
-                        <p>Vei primi un email de confirmare, iar contul se activează după ce îl verifici.</p>
+                        <p>{t.signup.verifyNote}</p>
                     </div>
                 </>
             )}

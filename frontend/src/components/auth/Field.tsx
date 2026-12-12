@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useI18n } from "../../i18n/LanguageContext";
 
 type Props = {
     label: string;
@@ -14,6 +15,7 @@ type Props = {
 
 // Câmp de formular: etichetă, input transparent cu margine, eroare dedesubt. Parola are buton Arată/Ascunde.
 export default function Field({ label, name, value, onChange, type = "text", error, hint, autoComplete, autoFocus }: Props) {
+    const { t } = useI18n();
     const [shown, setShown] = useState(false);
     const isPassword = type === "password";
 
@@ -43,7 +45,7 @@ export default function Field({ label, name, value, onChange, type = "text", err
                         onClick={() => setShown(s => !s)}
                         className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-xs font-medium uppercase tracking-widest text-paper/60 transition-colors hover:text-paper"
                     >
-                        {shown ? "Ascunde" : "Arată"}
+                        {shown ? t.auth.hide : t.auth.show}
                     </button>
                 )}
             </div>

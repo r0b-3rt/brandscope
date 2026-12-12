@@ -4,7 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import AuthShell, { SubmitButton, linkClass } from "../components/auth/AuthShell";
 import Field from "../components/auth/Field";
 import FormAlert from "../components/auth/FormAlert";
-import { errorMessage } from "../lib/api";
+import { useI18n } from "../i18n/LanguageContext";
 import { useAuth } from "../lib/AuthContext";
 import { isEmail, resendVerification, verifyEmail } from "../lib/auth";
 import type { Me } from "../lib/auth";
@@ -13,11 +13,12 @@ type State = { kind: "checking" } | { kind: "ok"; me: Me } | { kind: "error"; me
 
 // Pagina din linkul primit pe email: /verify-email?token=…  Confirmă emailul și te intră direct în cont.
 export default function VerifyEmailPage() {
+    const { t, apiError } = useI18n();
     const [params] = useSearchParams();
     const token = params.get("token") ?? "";
     const { setUser } = useAuth();
 
-    const [state, setState] = useState<State>(token ? { kind: "checking" } : { kind: "error", message: "Linkul nu e valid. Cere unul nou." });
+    const [state, setState] = useState<State>(token ? { kind: "checking" } : { kind: "error", message: "" });
     // linkul se poate folosi o singură dată: o cerere, chiar dacă React rulează efectul de două ori (mod dezvoltare)
     const request = useRef<Promise<Me> | null>(null);
 
@@ -31,7 +32,7 @@ export default function VerifyEmailPage() {
                 setUser(me);
                 setState({ kind: "ok", me });
             })
-            .catch(err => alive && setState({ kind: "error", message: errorMessage(err) }));
+            .catch(err => alive && setState({ kind: "error", message: apiError(err) }));
         return () => {
             alive = false;
         };
@@ -44,27 +45,27 @@ export default function VerifyEmailPage() {
     const [sentNote, setSentNote] = useState("");
     const onResend = async (e: FormEvent) => {
         e.preventDefault();
-        if (!isEmail(email)) return setEmailError("Introdu o adresă de email validă.");
+        if (!isEmail(email)) return setEmailError(t.auth.validEmail);
         setEmailError("");
         setSending(true);
         try {
-            const r = await resendVerification(email.trim());
-            setSentNote(r.message);
+            await resendVerification(email.trim());
+            setSentNote(t.auth.resendNote);
         } catch (err) {
-            setEmailError(errorMessage(err));
+            setEmailError(apiError(err));
         } finally {
             setSending(false);
         }
     };
 
     return (
-        <AuthShell other={{ label: "Login", to: "/login" }}>
+        <AuthShell other={{ label: t.auth.loginLink, to: "/login" }}>
             {state.kind === "checking" && (
                 <div className="flex flex-col gap-2">
                     <h1 className="font-heading text-4xl font-extrabold leading-none tracking-tighter sm:text-5xl">
-                        Se verifică<span className="text-accent">…</span>
+                        {t.auth.checking}<span className="text-accent">…</span>
                     </h1>
-                    <p className="text-base text-paper/60">Confirmăm adresa ta de email.</p>
+                    <p className="text-base text-paper/60">{t.verify.checkingText}</p>
                 </div>
             )}
 
@@ -72,17 +73,17 @@ export default function VerifyEmailPage() {
                 <>
                     <div className="flex flex-col gap-2">
                         <h1 className="font-heading text-4xl font-extrabold leading-none tracking-tighter sm:text-5xl">
-                            Email confirmat<span className="text-accent">.</span>
+                            {t.verify.okTitle}<span className="text-accent">.</span>
                         </h1>
                         <p className="text-base text-paper/60">
-                            Contul <span className="text-paper">{state.me.organization.name}</span> e activ, iar tu ești autentificat.
+                            {t.verify.okText(state.me.organization.name).before}<span className="text-paper">{state.me.organization.name}</span>{t.verify.okText(state.me.organization.name).after}
                         </p>
                     </div>
                     <Link
-                        to="/cont"
+                        to="/"
                         className="inline-flex h-14 w-full items-center justify-center rounded-xl bg-accent px-8 text-base font-semibold text-midnight transition-opacity hover:opacity-90"
                     >
-                        Mergi în cont
+                        {t.verify.goAccount}
                     </Link>
                 </>
             )}
@@ -91,25 +92,25 @@ export default function VerifyEmailPage() {
                 <>
                     <div className="flex flex-col gap-2">
                         <h1 className="font-heading text-4xl font-extrabold leading-none tracking-tighter sm:text-5xl">
-                            Linkul nu merge<span className="text-accent">.</span>
+                            {t.verify.errorTitle}<span className="text-accent">.</span>
                         </h1>
-                        <FormAlert>{state.message}</FormAlert>
+                        <FormAlert>{state.message || t.errors.invalidLink}</FormAlert>
                     </div>
 
                     {sentNote ? (
                         <FormAlert tone="info">{sentNote}</FormAlert>
                     ) : (
                         <form onSubmit={onResend} noValidate className="flex flex-col gap-5">
-                            <Field label="Email" name="email" type="email" value={email} onChange={setEmail} error={emailError} autoComplete="email" />
-                            <SubmitButton loading={sending}>Trimite alt link</SubmitButton>
+                            <Field label={t.auth.email} name="email" type="email" value={email} onChange={setEmail} error={emailError} autoComplete="email" />
+                            <SubmitButton loading={sending}>{t.verify.sendAnother}</SubmitButton>
                         </form>
                     )}
 
                     <div className="flex flex-col gap-2 border-t border-paper/10 pt-6 text-sm text-paper/60">
                         <p>
-                            Ai confirmat deja?{" "}
+                            {t.verify.alreadyConfirmed}{" "}
                             <Link to="/login" className={linkClass}>
-                                Intră în cont
+                                {t.verify.goLogin}
                             </Link>
                         </p>
                     </div>

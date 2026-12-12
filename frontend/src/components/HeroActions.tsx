@@ -3,6 +3,7 @@ import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { replayOnView } from "../hooks/replayOnView";
 import { HERO_SPEED, REVEAL_HIDDEN, REVEAL_SHOWN } from "../lib/motion";
+import { useI18n } from "../i18n/LanguageContext";
 import MagneticButton from "./MagneticButton";
 
 gsap.registerPlugin(useGSAP);
@@ -10,6 +11,7 @@ gsap.registerPlugin(useGSAP);
 // Dreapta-jos: textul apare primul, apoi cele două butoane, pe rând, de la stânga la dreapta.
 // Animăm „învelișurile” butoanelor, nu butoanele (ele își folosesc singure transformările pentru efectul magnetic).
 export default function HeroActions() {
+    const { t } = useI18n();
     const ref = useRef<HTMLDivElement>(null);
 
     useGSAP(
@@ -42,17 +44,17 @@ export default function HeroActions() {
     return (
         <div ref={ref} className="flex shrink-0 flex-col gap-4 lg:items-end">
             <p data-act-text className="max-w-xs text-sm text-paper/50 lg:text-right">
-                Vrei să începi? Alege tipul de cont. Conturile de festival le creăm noi.
+                {t.hero.start}
             </p>
             <div className="flex flex-wrap gap-4">
                 <div data-act-btn>
                     <MagneticButton to="/signup/influencer">
-                        Cont influencer <span className="text-accent">↗</span>
+                        {t.hero.influencerAccount} <span className="text-accent">↗</span>
                     </MagneticButton>
                 </div>
                 <div data-act-btn>
                     <MagneticButton to="/signup/sponsor">
-                        Cont sponsor <span className="text-accent">↗</span>
+                        {t.hero.sponsorAccount} <span className="text-accent">↗</span>
                     </MagneticButton>
                 </div>
             </div>

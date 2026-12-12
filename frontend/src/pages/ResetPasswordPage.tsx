@@ -4,7 +4,8 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import AuthShell, { SubmitButton, linkClass } from "../components/auth/AuthShell";
 import Field from "../components/auth/Field";
 import FormAlert from "../components/auth/FormAlert";
-import { ApiError, errorMessage, fieldErrors } from "../lib/api";
+import { ApiError, fieldErrors } from "../lib/api";
+import { useI18n } from "../i18n/LanguageContext";
 import { useAuth } from "../lib/AuthContext";
 import { PASSWORD_MIN, checkResetToken, resetPassword } from "../lib/auth";
 
@@ -12,12 +13,13 @@ type State = { kind: "checking" } | { kind: "ready"; email: string } | { kind: "
 
 // Pagina din linkul „Ai uitat parola”: /reset-password?token=…  Alegi o parolă nouă și intri direct în cont.
 export default function ResetPasswordPage() {
+    const { t, apiError } = useI18n();
     const [params] = useSearchParams();
     const token = params.get("token") ?? "";
     const navigate = useNavigate();
     const { setUser } = useAuth();
 
-    const [state, setState] = useState<State>(token ? { kind: "checking" } : { kind: "invalid", message: "Linkul nu e valid. Cere unul nou." });
+    const [state, setState] = useState<State>(token ? { kind: "checking" } : { kind: "invalid", message: "" });
     const check = useRef<Promise<{ email: string }> | null>(null);
 
     useEffect(() => {
@@ -26,7 +28,7 @@ export default function ResetPasswordPage() {
         check.current ??= checkResetToken(token);
         check.current
             .then(r => alive && setState({ kind: "ready", email: r.email }))
-            .catch(err => alive && setState({ kind: "invalid", message: errorMessage(err) }));
+            .catch(err => alive && setState({ kind: "invalid", message: apiError(err) }));
         return () => {
             alive = false;
         };
@@ -40,19 +42,19 @@ export default function ResetPasswordPage() {
     const onSubmit = async (e: FormEvent) => {
         e.preventDefault();
         setFormError("");
-        if (password.length < PASSWORD_MIN) return setError(`Parola trebuie să aibă cel puțin ${PASSWORD_MIN} caractere.`);
+        if (password.length < PASSWORD_MIN) return setError(t.auth.passwordMin(PASSWORD_MIN));
         setError("");
         setLoading(true);
         try {
             const me = await resetPassword(token, password);
             setUser(me);
-            navigate("/cont", { replace: true });
+            navigate("/", { replace: true });
         } catch (err) {
-            if (err instanceof ApiError && err.code === "INVALID_TOKEN") setState({ kind: "invalid", message: err.message });
+            if (err instanceof ApiError && err.code === "INVALID_TOKEN") setState({ kind: "invalid", message: apiError(err) });
             else {
                 const fields = fieldErrors(err);
                 if (fields.password) setError(fields.password);
-                else setFormError(errorMessage(err));
+                else setFormError(apiError(err));
             }
         } finally {
             setLoading(false);
@@ -60,13 +62,13 @@ export default function ResetPasswordPage() {
     };
 
     return (
-        <AuthShell other={{ label: "Login", to: "/login" }}>
+        <AuthShell other={{ label: t.auth.loginLink, to: "/login" }}>
             {state.kind === "checking" && (
                 <div className="flex flex-col gap-2">
                     <h1 className="font-heading text-4xl font-extrabold leading-none tracking-tighter sm:text-5xl">
-                        Se verifică<span className="text-accent">…</span>
+                        {t.auth.checking}<span className="text-accent">…</span>
                     </h1>
-                    <p className="text-base text-paper/60">Verificăm linkul.</p>
+                    <p className="text-base text-paper/60">{t.reset.checkingText}</p>
                 </div>
             )}
 
@@ -74,15 +76,15 @@ export default function ResetPasswordPage() {
                 <>
                     <div className="flex flex-col gap-2">
                         <h1 className="font-heading text-4xl font-extrabold leading-none tracking-tighter sm:text-5xl">
-                            Parolă nouă<span className="text-accent">.</span>
+                            {t.reset.title}<span className="text-accent">.</span>
                         </h1>
                         <p className="text-base text-paper/60">
-                            Alege o parolă nouă pentru <span className="text-paper">{state.email}</span>.
+                            {t.reset.subtitle(state.email).before}<span className="text-paper">{state.email}</span>{t.reset.subtitle(state.email).after}
                         </p>
                     </div>
                     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
                         <Field
-                            label="Parolă nouă"
+                            label={t.reset.newPassword}
                             name="password"
                             type="password"
                             value={password}
@@ -91,12 +93,12 @@ export default function ResetPasswordPage() {
                                 setError("");
                             }}
                             error={error}
-                            hint={`Cel puțin ${PASSWORD_MIN} caractere.`}
+                            hint={t.auth.passwordHint(PASSWORD_MIN)}
                             autoComplete="new-password"
                             autoFocus
                         />
                         {formError && <FormAlert>{formError}</FormAlert>}
-                        <SubmitButton loading={loading}>Salvează parola</SubmitButton>
+                        <SubmitButton loading={loading}>{t.reset.save}</SubmitButton>
                     </form>
                 </>
             )}
@@ -105,13 +107,13 @@ export default function ResetPasswordPage() {
                 <>
                     <div className="flex flex-col gap-2">
                         <h1 className="font-heading text-4xl font-extrabold leading-none tracking-tighter sm:text-5xl">
-                            Linkul nu merge<span className="text-accent">.</span>
+                            {t.reset.errorTitle}<span className="text-accent">.</span>
                         </h1>
-                        <FormAlert>{state.message}</FormAlert>
+                        <FormAlert>{state.message || t.errors.invalidLink}</FormAlert>
                     </div>
                     <div className="flex flex-col gap-2 border-t border-paper/10 pt-6 text-sm text-paper/60">
                         <Link to="/forgot-password" className={linkClass}>
-                            Cere un link nou
+                            {t.reset.requestNew}
                         </Link>
                     </div>
                 </>
