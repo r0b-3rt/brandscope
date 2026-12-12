@@ -136,6 +136,60 @@ describe.runIf(available && Boolean(redisReady))("rapoarte și tracking", () => 
     expect(await CampaignModel.findById(campaign.id).select("cpm")).toMatchObject({ cpm: 700 });
     expect((await request(app).get(path).set("Authorization", brand.authorization)).body.meta.total).toBe(3);
   }, 15_000);
+
+  it("simulează postarea la 24 de ore și la 7 zile, după scenariul ei", async () => {
+    const [brand, creator, other] = await Promise.all([
+      account("BRAND", "brand-sim"), account("CREATOR", "creator-sim"), account("CREATOR", "other-sim"),
+    ]);
+    const created = await request(app).post("/api/sponsor/campaigns").set("Authorization", brand.authorization).send({
+      title: "Simulare", product: "Suc", budget: 120000, cpm: 2500, discountCode: "SUC10",
+      targetUrl: "https://example.com/suc", requirements: [{ id: "cod", type: "DISCOUNT_CODE", text: "Arată codul." }],
+      deliverables: [{ creatorId: creator.id, slots: [{ platform: "INSTAGRAM", count: 1 }],
+        fee: 100000, expectedViews: 50000, deadline: "2030-07-12T16:00:00Z" }],
+    }).expect(201);
+    const campaignId = created.body.data.id;
+    await request(app).post(`/api/influencer/campaigns/${campaignId}/accept`).set("Authorization", creator.authorization).expect(200);
+    const submission = await SubmissionModel.create({
+      campaignId, creatorId: creator.id, platform: "INSTAGRAM", status: "APPROVED",
+      video: { durationSec: 8, path: "videos/sim.mp4", hash: "sim" },
+      analysis: { source: "MOCK", analyzedAt: new Date(), requirements: [{ requirementId: "cod", passed: true, second: 1 }] },
+    });
+    await request(app).post(`/api/influencer/submissions/${submission._id}/posted`).set("Authorization", creator.authorization)
+      .send({ url: "https://www.instagram.com/reel/abc123/", postedAt: new Date(Date.now() - 60_000).toISOString() }).expect(200);
+    const posted = await SubmissionModel.findById(submission._id).lean();
+    expect(posted?.simulation?.scenarioKey).toBeTruthy();
+
+    const path = `/api/sponsor/campaigns/${campaignId}/reports`;
+    const ids: Record<string, string> = {};
+    for (const horizon of ["24H", "7D"] as const) {
+      const res = await request(app).post(path).set("Authorization", brand.authorization)
+        .send({ requestId: randomUUID(), horizon }).expect(202);
+      ids[horizon] = res.body.data.id;
+    }
+    for (const id of Object.values(ids)) {
+      await expect.poll(async () => (await ReportModel.findById(id))?.status, { timeout: 8000 }).toBe("READY");
+    }
+    const day = (await request(app).get(`/api/sponsor/reports/${ids["24H"]}`).set("Authorization", brand.authorization)).body.data;
+    const week = (await request(app).get(`/api/sponsor/reports/${ids["7D"]}`).set("Authorization", brand.authorization)).body.data;
+    expect(day.simulatedHours).toBe(24);
+    expect(day.data.simulation.scenario.key).toBe(posted?.simulation?.scenarioKey);
+    expect(day.data.source).toBe("MOCK");
+    expect(day.data.metrics.views).toBeGreaterThan(0);
+    expect(week.data.metrics.views).toBeGreaterThan(day.data.metrics.views);
+    expect(new Date(week.data.asOf).getTime() - new Date(week.data.postedAt).getTime()).toBe(168 * HOUR);
+    expect(week.data.history.at(-1).views).toBe(week.data.metrics.views);
+    expect(week.data.tracking.clicks).toBeGreaterThan(0);
+    expect(week.data.sales).toMatchObject({ source: "MOCK" });
+    expect(week.highlights.scenario).toBe(week.data.simulation.scenario.label);
+    expect(week.pdfUrl).toBe(`/api/sponsor/reports/${ids["7D"]}/pdf`);
+
+    // influencerul vede raportul complet al postării sale, cu media prin rutele lui; altcineva nu
+    const own = await request(app).get(`/api/influencer/reports/${ids["7D"]}`).set("Authorization", creator.authorization).expect(200);
+    expect(own.body.data.data.metrics).toEqual(week.data.metrics);
+    expect(own.body.data.pdfUrl).toBeNull();
+    expect(own.body.data.data.videoUrl).toBe(`/api/influencer/submissions/${submission._id}/video`);
+    await request(app).get(`/api/influencer/reports/${ids["7D"]}`).set("Authorization", other.authorization).expect(404);
+  }, 20_000);
 });
 
 it("expune un raport public identificat ca exemplu", async () => {

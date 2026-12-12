@@ -13,10 +13,12 @@ import { ensureReportPdf, pdfFileName } from "./reportPdf.service.js";
 import { renderReportHtml, renderStandReportHtml } from "./reportPrint.js";
 import { createReportSchema, historyQuerySchema, printQuerySchema } from "./reports.schema.js";
 import {
-  createReport, describeReport, getReportForPrint, getSponsorReport, listHistory, listReports, reportMediaPath,
+  createReport, describeReport, getCreatorReport, getReportForPrint, getSponsorReport, listHistory, listReports, reportMediaPath,
 } from "./reports.service.js";
 
 export const sponsorReportRouter = Router();
+/** Montat sub /api/influencer (deja autentificat ca influencer). */
+export const influencerReportRouter = Router();
 export const publicReportRouter = Router();
 export const printReportRouter = Router();
 const id = validate({ params: campaignParamsSchema });
@@ -31,6 +33,9 @@ sponsorReportRouter.post("/campaigns/:id/reports", validate({ params: campaignPa
 });
 sponsorReportRouter.get("/reports/:id", id, async (req, res) => {
   sendData(res, describeReport(await getSponsorReport(getAuth(req).organizationId, res.locals.params.id)));
+});
+influencerReportRouter.get("/reports/:id", id, async (req, res) => {
+  sendData(res, describeReport(await getCreatorReport(getAuth(req).organizationId, res.locals.params.id), "influencer"));
 });
 sponsorReportRouter.get("/reports/:id/video", id, async (req, res, next) => {
   const report = await getSponsorReport(getAuth(req).organizationId, res.locals.params.id);

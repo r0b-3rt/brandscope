@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { Types } from "mongoose";
+import { env } from "../../config/env.js";
 import { redisEnabled } from "../../config/redis.js";
 import { badRequest, conflict, notFound, serviceUnavailable } from "../../core/errors/httpErrors.js";
 import { type Pagination, pageMeta, toSkip } from "../../core/utils/pagination.js";
@@ -12,16 +13,20 @@ import type { ReportFacts } from "./reports.types.js";
 type ReportRecord = Report & { _id: Types.ObjectId };
 
 /** Cifrele principale ale unui raport gata, pentru liste (fără să încarce tot raportul). */
-const SUMMARY_FIELDS = "campaignId submissionId milestone status score scheduledFor createdAt error";
-const HIGHLIGHT_FIELDS = "data.metrics.views data.engagementRate data.ads.label data.source data.asOf";
-type Highlights = { metrics?: { views?: number | null }; engagementRate?: number | null; ads?: { label?: string | null }; source?: string | null; asOf?: Date };
+const SUMMARY_FIELDS = "campaignId submissionId milestone simulatedHours status score scheduledFor createdAt error";
+const HIGHLIGHT_FIELDS = "data.metrics.views data.engagementRate data.ads.label data.source data.asOf data.simulation";
+type Highlights = {
+  metrics?: { views?: number | null }; engagementRate?: number | null; ads?: { label?: string | null };
+  source?: string | null; asOf?: Date; simulation?: { scenario?: { label?: string } } | null;
+};
+export const HORIZON_HOURS = { NOW: null, "24H": 24, "7D": 168 } as const;
 
 export function reportSummary(report: ReportRecord) {
   const data = report.status === "READY" ? report.data as Highlights | null : null;
   return {
     id: String(report._id), campaignId: String(report.campaignId),
     submissionId: report.submissionId ? String(report.submissionId) : null,
-    milestone: report.milestone, status: report.status, score: report.score ?? null,
+    milestone: report.milestone, simulatedHours: report.simulatedHours ?? null, status: report.status, score: report.score ?? null,
     scheduledFor: report.scheduledFor ?? null, createdAt: report.createdAt, error: report.error ?? null,
     highlights: data ? {
       views: data.metrics?.views ?? null,
@@ -29,6 +34,7 @@ export function reportSummary(report: ReportRecord) {
       adsLabel: data.ads?.label ?? null,
       source: data.source ?? null,
       asOf: data.asOf ?? null,
+      scenario: data.simulation?.scenario?.label ?? null,
     } : null,
   };
 }
@@ -65,18 +71,20 @@ export async function createReport(brandId: string, campaignId: string, input: C
   const candidates = await SubmissionModel.find({
     campaignId, status: "POSTED", "postLinks.0": { $exists: true },
     ...(input.submissionId ? { _id: input.submissionId } : {}),
-  }).select("_id").limit(2).lean();
+  }).select("_id creatorId").limit(2).lean();
   if (input.submissionId && !candidates.length) throw notFound("Postarea nu există în campanie.");
   if (!candidates.length) throw conflict("Campania nu are încă postări pentru raport.");
   if (candidates.length > 1) throw badRequest("Alege postarea pentru care vrei raportul.");
+  const simulatedHours = HORIZON_HOURS[input.horizon ?? "NOW"];
+  if (simulatedHours && env.DATA_MODE !== "mock") throw badRequest("Simularea la 24 de ore / 7 zile e disponibilă doar în modul demo.");
   if (!redisEnabled) throw serviceUnavailable("Generarea rapoartelor necesită Redis.");
   const submissionId = candidates[0]!._id;
-  const signature = JSON.stringify([brandId, campaignId, submissionId, input.requestId ?? randomUUID()]);
+  const signature = JSON.stringify([brandId, campaignId, submissionId, input.requestId ?? randomUUID(), simulatedHours]);
   const _id = new Types.ObjectId(createHash("sha256").update(signature).digest("hex").slice(0, 24));
   const filter = { _id, brandId, campaignId, submissionId, milestone: "MANUAL" };
   const now = new Date();
   const report = await ReportModel.findOneAndUpdate(filter, {
-    $setOnInsert: { ...filter, type: "CAMPAIGN", festivalId: campaign.festivalId,
+    $setOnInsert: { ...filter, type: "CAMPAIGN", festivalId: campaign.festivalId, simulatedHours, creatorId: candidates[0]!.creatorId,
       scheduledFor: now, status: "PENDING", createdAt: now, updatedAt: now },
   }, { upsert: true, new: true, timestamps: false, runValidators: true }).catch(async (error: { code?: number }) => {
     if (error.code === 11000) return ReportModel.findOne(filter);
@@ -96,12 +104,24 @@ type StoredData = Partial<Omit<ReportFacts, "brief">> & {
   brief?: Partial<ReportFacts["brief"]>;
 };
 
-export function describeReport(report: ReportRecord) {
+/** Raportul complet al unei postări proprii, pentru influencer (aceleași cifre ca la brand, fără PDF). */
+export async function getCreatorReport(creatorId: string, id: string) {
+  const report = await ReportModel.findOne({ _id: id, type: "CAMPAIGN", creatorId }).lean()
+    ?? await ReportModel.findOne({
+      _id: id, type: "CAMPAIGN", creatorId: null,
+      submissionId: { $in: await SubmissionModel.distinct("_id", { creatorId }) },
+    }).lean();
+  if (!report) throw notFound("Raportul nu există.");
+  return report;
+}
+
+export function describeReport(report: ReportRecord, audience: "sponsor" | "influencer" = "sponsor") {
   const summary = reportSummary(report);
   const stored = report.status === "READY" ? report.data as StoredData | null : null;
   if (!stored) return { ...summary, data: null };
   const { mediaPaths, brief, ...data } = stored;
-  const base = `/api/sponsor/reports/${report._id}`;
+  // Influencerul vede media prin rutele propriei postări.
+  const base = audience === "sponsor" ? `/api/sponsor/reports/${report._id}` : `/api/influencer/submissions/${report.submissionId}`;
   return {
     ...summary,
     data: {
@@ -114,6 +134,7 @@ export function describeReport(report: ReportRecord) {
       } : null,
       videoUrl: mediaPaths?.video ? `${base}/video` : null,
     },
+    pdfUrl: audience === "sponsor" ? `${base}/pdf` : null,
   };
 }
 

@@ -4,6 +4,7 @@ import { Link, NavLink, Navigate, useParams } from "react-router-dom";
 import AuthShell, { SubmitButton, linkClass } from "../components/auth/AuthShell";
 import Field from "../components/auth/Field";
 import FormAlert from "../components/auth/FormAlert";
+import PasswordRules, { passwordOk } from "../components/auth/PasswordRules";
 import { useI18n } from "../i18n/LanguageContext";
 import { fieldErrors } from "../lib/api";
 import type { Role } from "../lib/auth";
@@ -44,6 +45,7 @@ export default function SignUpPage() {
         if (name.trim().length < 2) next.organizationName = t.signup.nameMin;
         if (!isEmail(email)) next.email = t.auth.validEmail;
         if (password.length < PASSWORD_MIN) next.password = t.auth.passwordMin(PASSWORD_MIN);
+        else if (!passwordOk(password, email.trim())) next.password = t.auth.rulesNote;
         setErrors(next);
         setFormError("");
         if (Object.keys(next).length) return;
@@ -187,9 +189,9 @@ export default function SignUpPage() {
                                 setErrors(e => ({ ...e, password: undefined }));
                             }}
                             error={errors.password}
-                            hint={t.auth.passwordHint(PASSWORD_MIN)}
                             autoComplete="new-password"
                         />
+                        <PasswordRules password={password} email={email.trim()} highlight={!!errors.password} />
                         {formError && <FormAlert>{formError}</FormAlert>}
                         <SubmitButton loading={loading}>{t.signup.submit(current.label.toLowerCase())}</SubmitButton>
                     </form>

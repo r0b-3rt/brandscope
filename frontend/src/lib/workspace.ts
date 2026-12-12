@@ -30,14 +30,59 @@ export interface Submission {
 
 export interface ReportSummary {
     id: string;
+    campaignId: string;
     submissionId: string | null;
     milestone: "24H" | "7D" | "MANUAL";
+    simulatedHours: number | null;
     status: "PENDING" | "GENERATING" | "READY" | "FAILED";
     score: number | null;
     scheduledFor: string | null;
     createdAt: string;
     error: string | null;
-    highlights: { views: number | null; engagementRate: number | null; adsLabel: string | null; source: string | null } | null;
+    highlights: { views: number | null; engagementRate: number | null; adsLabel: string | null; source: string | null; scenario?: string | null } | null;
+}
+
+export type ScoreKey = "brief" | "views" | "engagement" | "cost" | "sentiment";
+
+// Raportul complet (aceleași cifre pentru brand și influencer; PDF doar la brand)
+export interface FullReport extends ReportSummary {
+    pdfUrl: string | null;
+    data: {
+        campaign: { title: string; product: string };
+        creator: { name: string };
+        platform: Platform;
+        postedAt: string;
+        postUrl: string | null;
+        asOf: string;
+        generatedAt: string;
+        source: "MOCK" | "MANUAL" | "REAL" | null;
+        capturedAt: string | null;
+        metrics: { views: number | null; likes: number | null; comments: number | null; shares: number | null; saves: number | null };
+        unavailable: string[];
+        engagementRate: number | null;
+        viewsProgress: number | null;
+        expectedViews: number;
+        fee: number;
+        adsBudget: number;
+        cpm: number;
+        history: { capturedAt: string; views: number; source: string }[];
+        sentiment: { positive: number; source: string } | null;
+        ads: { adViews: number | null; ratio: number | null; label: string | null };
+        score: { score: number | null; components: Record<ScoreKey, { value: number | null; weight: number; effectiveWeight: number }>; missing: ScoreKey[] };
+        brief: {
+            summary: string | null;
+            source: string | null;
+            passed: number | null;
+            total: number;
+            requirements: { id: string; text: string; passed: boolean | null; second: number | null; evidence: string | null; frameUrl: string | null }[];
+        } | null;
+        tracking: { code: string; clicks: number; discountCode: string | null; source: string } | null;
+        sales: { codeUses: number; codeRevenue: number; source: string } | null;
+        trafficEffect: { beforePerHour: number; afterPerHour: number; change: number | null; disclaimer: string } | null;
+        videoUrl: string | null;
+        narrative: { source: "ai" | "template"; summary: string; strengths: string[]; improvements: string[]; recommendation: string };
+        simulation: { scenario: { key: string; label: string; description: string }; horizonHours: number | null; hoursSincePost: number } | null;
+    } | null;
 }
 
 const base = (role: Role) => (role === "BRAND" ? "/sponsor" : "/influencer");
@@ -62,8 +107,14 @@ export const approveClip = (id: string, message: string) => api<Submission>("pos
 export const requestChanges = (id: string, message: string) => api<Submission>("post", `/sponsor/submissions/${id}/request-changes`, { message });
 export const draftFeedback = (submissionId: string) => api<{ text: string; source: string }>("post", "/sponsor/ai/draft-feedback", { submissionId });
 export const getBrandReports = (campaignId: string) => api<ReportSummary[]>("get", `/sponsor/campaigns/${campaignId}/reports?limit=100`);
-export const generateReport = (campaignId: string, submissionId: string) =>
-    api<ReportSummary>("post", `/sponsor/campaigns/${campaignId}/reports`, { submissionId, requestId: crypto.randomUUID() });
+export type Horizon = "NOW" | "24H" | "7D";
+export const generateReport = (campaignId: string, submissionId: string, horizon: Horizon = "NOW") =>
+    api<ReportSummary>("post", `/sponsor/campaigns/${campaignId}/reports`, { submissionId, horizon, requestId: crypto.randomUUID() });
+export const getReport = (role: Role, id: string) => api<FullReport>("get", `${base(role)}/reports/${id}`);
+// „mock” = date de exemplu (fără conturi TikTok / Instagram conectate): se pot simula 24 de ore / 7 zile
+export const getDataMode = () => api<{ dataMode: "mock" | "live" }>("get", "/health").then(h => h.dataMode);
+export const reportTitle = (r: Pick<ReportSummary, "milestone" | "simulatedHours">) =>
+    r.simulatedHours ? `Simulare la ${r.simulatedHours === 168 ? "7 zile" : `${r.simulatedHours} de ore`}` : MILESTONE_LABEL[r.milestone];
 export const reportPdfUrl = (id: string) => `/api/sponsor/reports/${id}/pdf`;
 
 export const MILESTONE_LABEL: Record<ReportSummary["milestone"], string> = { "24H": "La 24 de ore", "7D": "La 7 zile", MANUAL: "La cerere" };

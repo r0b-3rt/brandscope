@@ -51,6 +51,7 @@ describe("nume colecții", () => {
         "metricSnapshots",
         "memberships",
         "organizations",
+        "performanceScenarios",
         "rateLimits",
         "reports",
         "revokedSessions",

@@ -7,7 +7,9 @@ const TEMPLATES_DIR = new URL("../../templates/emails/", import.meta.url);
 
 let transporter: Transporter | null = null;
 
-export const smtpConfigured = Boolean(env.SMTP_HOST);
+/** API-ul Gmail pe HTTPS are prioritate față de SMTP (unele găzduiri blochează porturile SMTP). */
+const gmailApiConfigured = () => Boolean(env.GMAIL_CLIENT_ID && env.GMAIL_CLIENT_SECRET && env.GMAIL_REFRESH_TOKEN);
+export const smtpConfigured = gmailApiConfigured() || Boolean(env.SMTP_HOST);
 
 function getTransporter(): Transporter {
   transporter ??= nodemailer.createTransport({
@@ -38,13 +40,62 @@ interface Mail {
 }
 
 async function send({ to, subject, template, vars, text, devLink }: Mail): Promise<void> {
-  if (!smtpConfigured) {
+  if (!gmailApiConfigured() && !env.SMTP_HOST) {
     // În producție env.ts cere SMTP, deci aici ajungem doar în dezvoltare.
     if (!isProduction) logger.warn({ to, subject, link: devLink }, "SMTP neconfigurat: emailul nu a plecat");
     return;
   }
   const html = await renderTemplate(template, vars);
-  await getTransporter().sendMail({ from: env.MAIL_FROM, to, subject, html, text });
+  const message = { from: env.MAIL_FROM, to, subject, html, text };
+  if (gmailApiConfigured()) await sendWithGmailApi(message);
+  else await getTransporter().sendMail(message);
+}
+
+// ---------- API-ul Gmail (HTTPS) ----------
+
+let gmailToken: { value: string; expiresAt: number } | null = null;
+
+/** Pentru teste: uită tokenul Gmail păstrat în memorie. */
+export function resetGmailToken() {
+  gmailToken = null;
+}
+
+/** Token de acces din refresh token (valabil ~1 oră; îl refolosim până aproape de expirare). */
+async function gmailAccessToken(): Promise<string> {
+  if (gmailToken && gmailToken.expiresAt > Date.now() + 60_000) return gmailToken.value;
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: env.GMAIL_CLIENT_ID!,
+      client_secret: env.GMAIL_CLIENT_SECRET!,
+      refresh_token: env.GMAIL_REFRESH_TOKEN!,
+      grant_type: "refresh_token",
+    }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  const body = (await res.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; error?: string };
+  if (!res.ok || !body.access_token) throw new Error(`Gmail: tokenul nu a putut fi reînnoit (${body.error ?? res.status})`);
+  gmailToken = { value: body.access_token, expiresAt: Date.now() + (body.expires_in ?? 3600) * 1000 };
+  return gmailToken.value;
+}
+
+/** Construiește mesajul cu nodemailer (fără să-l trimită) și îl trimite prin gmail.googleapis.com. */
+async function sendWithGmailApi(message: { from: string; to: string; subject: string; html: string; text: string }) {
+  const composer = nodemailer.createTransport({ streamTransport: true, buffer: true, newline: "unix" });
+  const built = await composer.sendMail(message);
+  const raw = Buffer.from(built.message as Buffer).toString("base64url");
+  const res = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+    method: "POST",
+    headers: { authorization: `Bearer ${await gmailAccessToken()}`, "content-type": "application/json" },
+    body: JSON.stringify({ raw }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!res.ok) {
+    const detail = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+    if (res.status === 401) gmailToken = null;
+    throw new Error(`Gmail: emailul nu a plecat (${res.status} ${detail.error?.message ?? ""})`.trim());
+  }
 }
 
 /**

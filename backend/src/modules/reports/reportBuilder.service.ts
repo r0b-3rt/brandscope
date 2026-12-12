@@ -10,7 +10,8 @@ import { generateGroundedText } from "../../integrations/ai/llm.client.js";
 import { CampaignModel, deliverableStatus } from "../campaigns/campaigns.model.js";
 import { StandModel } from "../live/stands.model.js";
 import { MetricSnapshotModel, type MetricSnapshot } from "../metrics/metricSnapshots.model.js";
-import { collectMockSnapshots, snapshotSources } from "../metrics/metricSnapshots.service.js";
+import { collectMockSnapshots, scenarioForPost, snapshotSources } from "../metrics/metricSnapshots.service.js";
+import { SAMPLE_HOURS, jitterFor, simulateMetrics } from "../simulation/simulation.service.js";
 import { OrganizationModel } from "../organizations/organizations.model.js";
 import { SalesUploadModel } from "../sales-data/salesUploads.model.js";
 import { SensorCountModel } from "../sensors/sensorCounts.model.js";
@@ -20,6 +21,8 @@ import type { ReportDocument } from "./reports.model.js";
 import type { ReportFacts, ReportSnapshot } from "./reports.types.js";
 
 const HOUR = 60 * 60 * 1000;
+/** Valoarea medie a unei comenzi cu cod, în bani (doar pentru vânzările simulate). */
+const AVERAGE_ORDER = 6500;
 const text = z.string().trim().min(1).max(600);
 const narrativeSchema = z.object({
   summary: text,
@@ -63,7 +66,7 @@ export function templateNarrative(facts: ReturnType<typeof calculateReport>) {
     source: "template" as const,
     summary: metrics.views === null
       ? "Vizualizările nu erau disponibile la momentul raportului."
-      : `Postarea a înregistrat ${metrics.views} vizualizări${ads.label ? `, adică ${ads.label} echivalentul reclamelor plătite` : ""}.`,
+      : `Postarea a înregistrat ${metrics.views.toLocaleString("ro-RO")} vizualizări${ads.label ? `, adică ${ads.label} echivalentul reclamelor plătite` : ""}.`,
     strengths: brief.passed && brief.total ? [`Clipul a îndeplinit ${brief.passed} din ${brief.total} cerințe verificate.`] : [],
     improvements: score.missing.map((key) => `Componentă indisponibilă pentru notă · ${COMPONENT_LABELS[key]}.`),
     recommendation: metrics.views === null
@@ -99,23 +102,43 @@ export async function buildCampaignReport(report: ReportDocument) {
   const deliverable = campaign?.deliverables.find(({ creatorId }) => creatorId.equals(video.creatorId));
   if (!campaign || !deliverable || !campaign.brandId.equals(report.brandId)) throw notFound("Campania lipsește.");
 
-  const asOf = report.scheduledFor ?? report.createdAt;
   const generatedAt = new Date();
-  await collectMockSnapshots(video, deliverable.expectedViews, asOf);
+  // Modul demo: scenariul postării dă cifrele; un raport „simulat” sare direct la ora cerută după postare.
+  const scenario = env.DATA_MODE === "mock" ? await scenarioForPost(video) : null;
+  const simulatedHours = scenario ? report.simulatedHours ?? null : null;
+  const asOf = simulatedHours ? new Date(post.postedAt.getTime() + simulatedHours * HOUR) : report.scheduledFor ?? report.createdAt;
+  if (!simulatedHours) await collectMockSnapshots(video, deliverable.expectedViews, asOf);
   const snapshotFilter = { submissionId: video._id, platform: video.platform, capturedAt: { $gte: post.postedAt, $lte: asOf } };
-  const [snapshot, creator, tracking, stand] = await Promise.all([
-    latestReportSnapshot(snapshotFilter),
+  const [stored, creator, tracking, stand] = await Promise.all([
+    simulatedHours ? null : latestReportSnapshot(snapshotFilter),
     OrganizationModel.findById(video.creatorId).select("name").lean(),
     TrackingLinkModel.findOne({ campaignId: campaign._id, creatorId: video.creatorId }).sort({ _id: 1 }).lean(),
     campaign.festivalId ? StandModel.findOne({ brandId: campaign.brandId, festivalId: campaign.festivalId }).sort({ _id: 1 }).lean() : null,
   ]);
-  const [snapshots, sales, impact] = await Promise.all([
-    snapshot ? MetricSnapshotModel.find({ ...snapshotFilter, source: snapshot.source })
+  const [storedHistory, storedSales, impact] = await Promise.all([
+    stored ? MetricSnapshotModel.find({ ...snapshotFilter, source: stored.source })
       .select("capturedAt views source").sort({ capturedAt: -1, _id: -1 }).limit(400).lean() : [],
     campaign.discountCode && (!campaign.festivalId || stand)
       ? reportSales(campaign.brandId, stand?._id ?? null, campaign.discountCode, post.postedAt, asOf) : null,
     stand ? reportTraffic(stand._id, post.postedAt, asOf, stand.calibration) : null,
   ]);
+
+  const hoursSincePost = Math.max(0, (asOf.getTime() - post.postedAt.getTime()) / HOUR);
+  const jitter = jitterFor(String(video._id));
+  const simulatedRaw = scenario ? simulateMetrics(scenario, deliverable.expectedViews, video.platform, hoursSincePost, jitter) : null;
+  const snapshot: ReportSnapshot | null = simulatedHours && simulatedRaw
+    ? { capturedAt: asOf, source: "MOCK", views: simulatedRaw.views, likes: simulatedRaw.likes, comments: simulatedRaw.comments,
+      shares: simulatedRaw.shares, saves: simulatedRaw.saves, sentimentPositive: simulatedRaw.sentimentPositive }
+    : stored ? snapshotFields(stored) : null;
+  // Cifrele măsurate (MANUAL / REAL) au prioritate: scenariul se folosește doar când și vizualizările sunt simulate.
+  const simulated = snapshot?.source === "MOCK" ? simulatedRaw : null;
+  const history = simulatedHours && scenario
+    ? SAMPLE_HOURS.filter((hour) => hour <= simulatedHours).concat(SAMPLE_HOURS.includes(simulatedHours) ? [] : [simulatedHours])
+      .map((hour) => ({
+        capturedAt: new Date(post.postedAt.getTime() + hour * HOUR), source: "MOCK" as const,
+        views: simulateMetrics(scenario, deliverable.expectedViews, video.platform, hour, jitter).views,
+      }))
+    : storedHistory.reverse().map(({ source, capturedAt, views }) => ({ source, capturedAt, views }));
   const results = new Map(video.analysis?.requirements.map((item) => [item.requirementId, item]));
   const requirements = campaign.requirements.map(({ id, text }) => {
     const item = results.get(id);
@@ -127,8 +150,7 @@ export async function buildCampaignReport(report: ReportDocument) {
     campaign: { title: campaign.title, product: campaign.product },
     creator: { name: creator?.name ?? "Influencer" },
     asOf, generatedAt, platform: video.platform, postedAt: post.postedAt, postUrl: post.url,
-    snapshot: snapshot ? snapshotFields(snapshot) : null,
-    history: snapshots.reverse().map(({ source, capturedAt, views }) => ({ source, capturedAt, views })),
+    snapshot, history,
     expectedViews: deliverable.expectedViews, fee: deliverable.fee,
     adsBudget: campaign.deliverables.filter((d) => deliverableStatus(d) === "ACCEPTED").length > 1
       ? deliverable.fee : campaign.budget, cpm: campaign.cpm,
@@ -138,15 +160,25 @@ export async function buildCampaignReport(report: ReportDocument) {
         ? requirements.filter(({ passed }) => passed).length : null,
       total: requirements.length, requirements,
     },
-    tracking: tracking && (trackingSource !== "MOCK" || env.DATA_MODE === "mock") ? {
+    tracking: simulated && tracking ? {
+      // click-urile reale pe link (ex. cele de la demo) se adaugă peste cele simulate
+      code: tracking.code, clicks: simulated.clicks + tracking.clicks, observedAt: simulatedHours ? asOf : generatedAt,
+      discountCode: tracking.discountCode ?? campaign.discountCode ?? null, source: "MOCK",
+    } : tracking && (trackingSource !== "MOCK" || env.DATA_MODE === "mock") ? {
       code: tracking.code, clicks: tracking.clicks, observedAt: generatedAt,
       discountCode: tracking.discountCode ?? null,
       source: trackingSource,
     } : null,
-    sales, trafficEffect: impact,
+    sales: storedSales ?? (simulated && campaign.discountCode && simulated.codeUses
+      ? { codeUses: simulated.codeUses, codeRevenue: simulated.codeUses * AVERAGE_ORDER, source: "MOCK" } : null),
+    trafficEffect: impact,
     mediaPaths: { video: video.video.previewPath ?? video.video.path },
   });
-  return { ...facts, narrative: await generateNarrative(facts) };
+  const simulation = scenario && simulated ? {
+    scenario: { key: scenario.key, label: scenario.label, description: scenario.description },
+    horizonHours: simulatedHours, hoursSincePost: Math.round(hoursSincePost * 10) / 10,
+  } : null;
+  return { ...facts, simulation, narrative: await generateNarrative(facts) };
 }
 
 async function latestReportSnapshot(filter: Pick<MetricSnapshot, "submissionId" | "platform"> & {

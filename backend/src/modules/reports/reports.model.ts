@@ -30,6 +30,11 @@ const reportSchema = new Schema(
     creatorId: { type: Schema.Types.ObjectId, ref: "Organization", default: null },
     milestone: { type: String, enum: REPORT_MILESTONES, required: true, default: "MANUAL" },
     scheduledFor: { type: Date, default: null },
+    /**
+     * Doar în modul demo: raportul arată postarea la `postare + simulatedHours` ore (ex. 24 sau 168),
+     * cu cifrele scenariului ei, fără să aștepte timpul real.
+     */
+    simulatedHours: { type: Number, min: 1, max: 720, default: null },
     generationToken: { type: String, select: false, default: null },
     data: { type: Schema.Types.Mixed, default: null },
     /** Nota 0–10 calculată în cod (core/utils/metrics.ts). */

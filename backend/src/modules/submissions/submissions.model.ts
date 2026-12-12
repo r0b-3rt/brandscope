@@ -96,6 +96,17 @@ const submissionSchema = new Schema(
       default: null,
     },
     reportsScheduledAt: { type: Date, default: null, select: false },
+    /**
+     * Doar în modul demo (`DATA_MODE=mock`): scenariul de performanță după care cresc cifrele postării
+     * (vezi modules/simulation). Ales la „Am postat”.
+     */
+    simulation: {
+      type: new Schema(
+        { scenarioKey: { type: String, required: true }, assignedAt: { type: Date, required: true } },
+        { _id: false },
+      ),
+      default: null,
+    },
     postLinks: {
       type: [
         new Schema(

@@ -1,4 +1,6 @@
+import { env } from "../../config/env.js";
 import { badRequest, conflict, notFound } from "../../core/errors/httpErrors.js";
+import { pickScenario } from "../simulation/simulation.service.js";
 import { CampaignModel, deliverableStatus } from "../campaigns/campaigns.model.js";
 import { parsePostLink } from "./postLink.js";
 import {
@@ -97,7 +99,10 @@ export async function markSubmissionPosted(id: string, creatorId: string, input:
 
   const updated = await SubmissionModel.findOneAndUpdate(
     { _id: submission._id, creatorId, status: "APPROVED" },
-    { $set: { status: "POSTED", slotNumber: submission.slotNumber ?? 1, postLinks: [{ ...post, postedAt }] } },
+    { $set: {
+      status: "POSTED", slotNumber: submission.slotNumber ?? 1, postLinks: [{ ...post, postedAt }],
+      ...(await simulationFor()),
+    } },
     { new: true, runValidators: true },
   );
   if (updated) {
@@ -134,4 +139,11 @@ export async function markDeliverableCompleted(campaignId: string, creatorId: st
     { _id: campaignId, deliverables: { $elemMatch: { creatorId, completedAt: null } } },
     { $set: { "deliverables.$.completedAt": lastPostedAt } },
   );
+}
+
+/** În modul demo, fiecare postare primește un scenariu de performanță ales la întâmplare. */
+async function simulationFor() {
+  if (env.DATA_MODE !== "mock") return {};
+  const scenario = await pickScenario();
+  return scenario ? { simulation: { scenarioKey: scenario.key, assignedAt: new Date() } } : {};
 }
