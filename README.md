@@ -153,3 +153,5 @@ The full demo script, in presentation order, is in [`docs/demo.md`](docs/demo.md
 Working end to end in demo mode: accounts and email verification, campaigns, clip upload with AI analysis, review and approval, posting, reports and PDFs, search and recommendations, festival live map and booth reports, RO/EN interface.
 
 Not finished yet: live TikTok metric collection (sandbox access pending), real ESP32 hardware in the field (the API is ready, a simulator stands in), and the sponsor and festival dashboards beyond the current pages.
+
+LINK PREZENTARE: https://canva.link/brandscope
