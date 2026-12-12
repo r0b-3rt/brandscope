@@ -97,7 +97,12 @@ describe("clientul Gemini", () => {
       await expect(analyzePreparedVideo(file, hash, 3, brief)).resolves.toMatchObject({ source: "SAVED", result: valid });
       const editedBrief = [{ ...brief[0]!, text: "Arată un alt cod." }];
       await expect(analyzePreparedVideo(file, hash, 3, editedBrief)).resolves.toMatchObject({ source: "TEMPLATE", result: null });
+      // AI-ul nu depinde de DATA_MODE: cu cheie, și în modul demo răspunde Gemini.
       env.DATA_MODE = "mock";
+      gemini.generateContent.mockResolvedValue({ text: JSON.stringify(valid) });
+      await expect(analyzePreparedVideo(file, hash, 3, brief)).resolves.toMatchObject({ source: "AI", result: valid });
+      // Fără cheie și fără exemplu salvat pentru clip: șablon.
+      Object.assign(env, { GEMINI_API_KEY: undefined, GEMINI_MODEL: undefined });
       await expect(analyzePreparedVideo(file, hash, 3, brief)).resolves.toMatchObject({ source: "TEMPLATE", result: null });
     } finally {
       Object.assign(env, previous);

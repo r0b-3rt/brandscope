@@ -1,18 +1,19 @@
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
-import { env } from "../../config/env.js";
 import { logger } from "../../config/logger.js";
+import { geminiConfig } from "./gemini.config.js";
 
 const numbersIn = (text: string) => text.match(/\p{N}+(?:[.,]\p{N}+)*/gu) ?? [];
 
 export async function generateGroundedText<T extends z.ZodType>(
   schema: T, instruction: string, context: object, stringsFrom: (result: z.output<T>) => string[],
 ): Promise<z.output<T> | null> {
-  const { DATA_MODE, GEMINI_API_KEY: apiKey, GEMINI_MODEL: model } = env;
-  if (DATA_MODE !== "live" || !apiKey || !model) return null;
+  const config = geminiConfig("text");
+  if (!config) return null;
+  const { apiKey, model } = config;
   const input = JSON.stringify(context);
   const knownNumbers = new Set(numbersIn(input));
-  const client = new GoogleGenAI({ apiKey, httpOptions: { timeout: 20_000 } });
+  const client = new GoogleGenAI({ apiKey, httpOptions: { timeout: 30_000 } });
 
   for (let attempt = 0; attempt < 2; attempt++) {
     try {

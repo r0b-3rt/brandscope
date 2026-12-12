@@ -44,6 +44,8 @@ export const envSchema = z.object({
   PLAYWRIGHT_CHROMIUM_PATH: optionalString,
   GEMINI_API_KEY: optionalString,
   GEMINI_MODEL: optionalString,
+  /** Model pentru texte (ciorne, narațiuni). Gol = același cu GEMINI_MODEL. */
+  GEMINI_TEXT_MODEL: optionalString,
 
   TIKTOK_CLIENT_KEY: optionalString,
   TIKTOK_CLIENT_SECRET: optionalString,

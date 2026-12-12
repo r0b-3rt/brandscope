@@ -1,6 +1,6 @@
 # Progres backend BRANDSCOPE
 
-**Următorul pas în implementare:** etapa 13 (repetiția de demo). Etapa 10 (TikTok live) așteaptă P8. Validarea Gemini live din etapa 6 rămâne deschisă.
+**Următorul pas în implementare:** etapa 14 (extra, doar dacă rămâne timp). Etapa 10 (TikTok live) așteaptă P8. Gemini live e verificat (analiză video și ciorne). **De făcut de tine: filmează video-ul de rezervă (`docs/demo.md`).**
 
 ## Etape
 - [x] 1. Fundația
@@ -15,7 +15,7 @@
 - [ ] 10. TikTok live
 - [x] 11. Festival și Live (cu simulator; ESP32 real = P9, opțional)
 - [x] 12. Căutare și recomandări
-- [ ] 13. Repetiție de demo
+- [x] 13. Repetiție de demo (test `demoRehearsal.test.ts`, ghid `docs/demo.md`; video-ul de rezervă e la tine)
 - [ ] 14. Extra
 
 ## Acțiunile mele (opriri)
@@ -24,13 +24,13 @@
 - [x] P3 Secrete: generate local în `backend/.env` (nu e în Git).
 - [ ] P4 SMTP (opțional): sărit deocamdată; linkul de verificare apare în consola serverului.
 - [x] P5 FFmpeg și ffprobe 8.1.3, verificate pe MP4 și MOV
-- [ ] P6 Gemini live. Clientul și validarea sunt implementate, cu teste simulate. Backendul local nu are cheia și modelul configurate.
+- [x] P6 Gemini live (planul gratuit). Video: `gemini-3.8-flash` (v1: lipsește FINAL15; v2: codul la secunda 3, corect), ~20–60 s în fundal. Texte: `gemini-3.5-flash`, ~5 s. AI-ul pornește când există cheia, independent de `DATA_MODE`.
 - [~] P7 V1 și V2 sintetice sunt generate cu `npm run demo:videos` în `backend/storage/demo/mock/`. Clipurile de prezentare sunt încă în așteptare.
 - [ ] P8 TikTok Sandbox și adresă https (fă-ți din timp contul de developer TikTok)
 - [ ] P9 ESP32 (opțional). Backendul e gata: `POST /api/sensors/:id/counts` cu `X-Sensor-Key`; până atunci `npm run simulate`.
 
 ## Unde am rămas
-Etapele 1–5, 7–9, 11 și 12 sunt gata. În etapa 6 merge fluxul demo de upload și analiză.
+Etapele 1–5, 7–9 și 11–13 sunt gata. În etapa 6 merge fluxul demo de upload și analiză.
 - Etapa 7 adaugă trimiterea, accesul sponsorului la clip și checklist, aprobarea, solicitarea modificărilor și înregistrarea postării.
   Un clip cu analiza indisponibilă poate fi trimis pentru verificare manuală.
 - Ciornele Gemini sunt editabile și au șablon local. Mesajele se trimit prin rută separată, către influencerii alocați campaniei.
@@ -54,11 +54,16 @@ Etapele 1–5, 7–9, 11 și 12 sunt gata. În etapa 6 merge fluxul demo de uplo
   vânzări din PDF (`src/modules/sales-data/`, `unpdf`, format strict, FAILED în loc de cifre ghicite) și `npm run simulate` (`scripts/simulate-traffic.ts`).
 - Etapa 12: `src/modules/search/` (căutare cu filtre, istoricul colaborărilor cu brandul, recomandări alese de cod + explicație Gemini cu șablon),
   invitația de recolaborare în `ai/messageDraft.service.ts`. Seed-ul are acum 8 influenceri (4 fără campanii, pentru căutare și recomandări).
-- Urmează repetiția (13); TikTok live (10) când e gata P8.
+- Etapa 13: `tests/integration/demoRehearsal.test.ts` (bază goală → seed → login real → v1 → modificări → v2 → aprobare → postare → raport + PDF
+  → festival: postarea, live, raport de stand → căutare, recomandări, reinvitație) și `docs/demo.md` (pregătire, scenariu, plan B).
+- Urmează extra (14), doar dacă rămâne timp; TikTok live (10) când e gata P8.
 
 ## Verificat / neverificat
 Verificat (rulat):
-- `npm run typecheck`, `npm run build` și `npm test` trec. Sunt 107 teste în 20 de fișiere, inclusiv workerul cu MongoDB, Redis și FFmpeg reale.
+- `npm run typecheck`, `npm run build` și `npm test` trec. Sunt 124 de teste în 21 de fișiere (inclusiv testele noi de auth ale celeilalte sesiuni), cu MongoDB, Redis, FFmpeg și Chromium reale.
+- Etapa 13 pe serverul real, cu o bază nouă și goală (`brandscope-repetitie`, ștearsă după): db:indexes → seed → login Iulia, Cartofiseria, festival → v1 (cod ✕) → trimis → modificări cerute
+  → v2 (cod ✓ la 3,5 s) → aprobat → postat → raport READY → PDF 200 → simulator → dashboard festival (8 sponsori, 4 influenceri, 8 postări, 8 standuri online).
+  Refuzuri: influencer pe raportul sponsorului 403, festival pe PDF-ul sponsorului 403.
 - Etapa 12 pe serverul real: căutare (toți, `niche=food&minFollowers=40000`, `platform=INSTAGRAM&minRating=0`), recomandări pentru o campanie Cartofiseria,
   campanie nouă cu Iulia → ciornă de recolaborare cu nota din campania anterioară. Refuzuri: campania altui brand 404, influencer 403, fără sesiune 401, `minRating=20` 400 (mesaj în română).
 - Etapa 11 pe serverul real (MongoDB local, seed de demo): `npm run simulate` (cu `--once` și o rulare continuă: minutele retrimise apar ca dubluri, tick-ul la minut merge).
@@ -78,7 +83,7 @@ Verificat (rulat):
   Login real cu `iulia@demo...` și `festival@demo...` → 200, parolă greșită → 401.
 - Etapele anterioare: auth complet cu curl, health 200/503, 404, 400, `db:indexes`, `create-festival`.
 
-Neverificat: apelurile Gemini live pentru analiză, ciorne și narațiunea rapoartelor și salvarea unui rezultat Gemini pentru clipurile finale, Compass și trimiterea reală de email (fără SMTP).
+Neverificat: fluxul complet upload → coadă → analiză Gemini prin serverul pornit, narațiunea rapoartelor cu Gemini, salvarea unui rezultat Gemini pentru clipurile finale, Compass.
 Frontend: linkul de verificare duce la `CLIENT_URL/verify-email?token=...`; pagina trebuie să trimită tokenul la `POST /api/auth/verify-email`.
 
 ## Decizii
@@ -103,10 +108,12 @@ Frontend: linkul de verificare duce la `CLIENT_URL/verify-email?token=...`; pagi
   Simulatorul trimite prin HTTP (nu direct în bază), ca serverul să emită pe socket.io. Scara implicită 10 (`--scale 1` = ritmul din seed).
 - Raportul de stand se generează sincron (doar agregări), fără coadă. Festivalul vede și rapoartele de campanie din festivalul lui, fără clipuri și cadre.
 - Vânzările din PDF au `source: MANUAL`; ale seed-ului rămân `MOCK`. Un raport care amestecă ambele e marcat „Date de exemplu”.
-- Teste: o singură bază `brandscope-test`, golită între fișiere, iar fișierele rulează pe rând (~33 s). Cu o bază nouă pe fișier,
+- Teste: o singură bază pe rulare (`brandscope-test-run-<timestamp>`, din `tests/globalSetup.ts`), golită între fișiere, iar fișierele rulează pe rând (~40 s). Cu o bază nouă pe fișier,
   MongoDB din docker (limită 1024 de fișiere deschise) cădea cu „Too many open files”. `tests/globalSetup.ts` șterge bazele de test vechi.
   Recomandat (în afara backendului): `ulimits: nofile: 64000` pentru serviciul mongo din `docker-compose.yml`.
 - Mesajele implicite zod sunt în română (`z.config(z.locales.ro())` în `core/middleware/validate.ts`).
+- Demo: cifrele mock cresc de la momentul postării; la demo, „Am postat” cu ora de ieri, ca raportul generat imediat să aibă cifre.
+- Seed: 8 influenceri, nu 4 cât scrie în specificație. Cei 4 în plus nu au campanii, doar ca să aibă ce arăta căutarea și recomandările; festivalul tot 4 influenceri vede.
 - Recomandări: punctajul e calculat de cod și se vede în `reasons`; Gemini doar formulează `why`. Influencerii fără notă nu primesc puncte pentru notă.
 - PDF: `playwright-core` în loc de `playwright` (browserul nu se descarcă; rețeaua e lentă). Pe acest calculator folosește `/usr/bin/chromium-browser`. Pe alt calculator: `npx playwright install chromium` sau `PLAYWRIGHT_CHROMIUM_PATH`.
 - Șablonul de email e citit din `src/templates`; la `npm run build` trebuie copiat în `dist` (de rezolvat dacă facem build de producție).

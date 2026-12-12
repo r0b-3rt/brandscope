@@ -31,7 +31,8 @@ Conturi (parola `demo1234`, festivalul folosește codul):
 1. **Influencer (Iulia):** campania „Weekendul final la Cartofiseria” → urcă `v1.mp4` → checklist: codul FINAL15 ✕ → „Trimite”.
 2. **Sponsor (Cartofiseria):** vede clipul și checklistul → „Ciornă AI” pentru feedback → „Cere modificări”.
 3. **Iulia:** vede mesajul → urcă `v2.mp4` → codul ✓ la ▶ 0:03, cu cadrul ca dovadă → „Trimite”.
-4. **Sponsor:** „Aprobă”. **Iulia:** „Am postat” cu linkul TikTok.
+4. **Sponsor:** „Aprobă”. **Iulia:** „Am postat” cu linkul TikTok **și ora de ieri** (`postedAt`, ex. ieri la 19:00).
+   Cifrele de exemplu cresc în timp de la momentul postării: cu ora de acum, raportul generat imediat are 0 vizualizări.
 5. **Sponsor:** „Generează acum” → raportul (nota, comparația cu reclamele, checklist, cod și vânzări) → „Descarcă PDF”.
    Pentru un raport cu efect asupra traficului: istoricul are raportul Iulia × Cartofiseria (alaltăieri la 19:00, trafic ~20 → 60/oră).
 6. **Festival:** dashboard (sponsori, influenceri, profit) → harta live se mișcă (simulatorul) → „Influenceri” (trafic înainte/după fiecare postare) → raport de stand Cartofiseria → PDF.

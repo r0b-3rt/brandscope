@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { env } from "../../config/env.js";
 import { logger } from "../../config/logger.js";
+import { geminiConfig } from "../../integrations/ai/gemini.config.js";
 import { analyzeWithGemini } from "../../integrations/ai/vision.client.js";
 import { storagePath, videoHash } from "../../integrations/storage/storage.js";
 import { validateVideoAnalysis } from "./ai.schema.js";
@@ -51,27 +52,32 @@ export async function analyzePreparedVideo(
 } | {
   source: "TEMPLATE"; model: null; result: null; error: string;
 }> {
-  if (env.DATA_MODE === "mock") {
-    const mock = await readAnalysis("mock", hash, requirements, durationSec);
+  const gemini = geminiConfig();
+  // Fără cheie Gemini: doar rezultatele de exemplu (modul demo).
+  if (!gemini) {
+    const mock = env.DATA_MODE === "mock" ? await readAnalysis("mock", hash, requirements, durationSec) : null;
     if (mock) return { source: "MOCK", model: null, result: mock };
     return {
       source: "TEMPLATE", model: null, result: null,
-      error: "Modul demo are analiză doar pentru clipurile și briefurile de exemplu.",
+      error: env.DATA_MODE === "mock"
+        ? "Modul demo are analiză doar pentru clipurile și briefurile de exemplu."
+        : "Analiza Gemini nu este configurată.",
     };
-  }
-  const { GEMINI_API_KEY: apiKey, GEMINI_MODEL: model } = env;
-  if (!apiKey || !model) {
-    return { source: "TEMPLATE", model: null, result: null, error: "Analiza Gemini nu este configurată." };
   }
 
   let result: VideoAnalysis;
   try {
-    result = await analyzeWithGemini({ apiKey, model }, file, durationSec, requirements);
-  } catch {
+    result = await analyzeWithGemini(gemini, file, durationSec, requirements);
+  } catch (error) {
+    logger.warn({ errorType: (error as Error).name, error: (error as Error).message?.slice(0, 300) }, "Analiza Gemini a eșuat.");
+    // Plasa de siguranță: ultimul rezultat Gemini bun pentru același clip și brief, apoi exemplul din modul demo.
     const saved = await readAnalysis("saved", hash, requirements, durationSec);
     if (saved) return { source: "SAVED", model: null, result: saved };
+    const mock = env.DATA_MODE === "mock" ? await readAnalysis("mock", hash, requirements, durationSec) : null;
+    if (mock) return { source: "MOCK", model: null, result: mock };
     return { source: "TEMPLATE", model: null, result: null, error: "Gemini nu a returnat o analiză validă. Încearcă din nou." };
   }
+  const { model } = gemini;
 
   try {
     const demoHashes = await Promise.all(["v1.mp4", "v2.mp4"].map((name) =>

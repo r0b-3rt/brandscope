@@ -32,8 +32,8 @@ users ──< memberships >── organizations (FESTIVAL | BRAND | CREATOR)
 | email | string | **unic**, lowercase |
 | passwordHash | string | bcrypt, `select: false` |
 | emailVerified | bool | implicit `false` (festivalul se creează direct `true`) |
-| failedLogins | int | după 5 → `lockedUntil` = acum + 15 min |
-| lockedUntil | Date \| null | |
+| sessionVersion | int | implicit 0; intră în fiecare sesiune. Crește la resetarea/schimbarea parolei și la „ieși de peste tot” → sesiunile vechi nu mai merg |
+| passwordChangedAt | Date \| null | |
 
 ### `organizations`
 | Câmp | Tip | Note |
@@ -52,8 +52,14 @@ Indexuri: `(type, niche)`, `(type, rating desc)`.
 Index **unic** `(userId, organizationId)`; `organizationId`.
 
 ### `emailTokens`
-`userId`, `tokenHash` (**unic**, sha256 al tokenului din link), `expiresAt`.
-Index **TTL** pe `expiresAt`: MongoDB șterge singur tokenurile expirate. La folosire documentul se șterge (o singură folosire).
+`userId`, `purpose` (`VERIFY_EMAIL` 24 h \| `RESET_PASSWORD` 60 min), `tokenHash` (**unic**, sha256 al tokenului din link), `expiresAt`.
+Index **TTL** pe `expiresAt`: MongoDB șterge singur tokenurile expirate. La folosire documentul se șterge (o singură folosire); un token nou cu același scop îl anulează pe cel vechi.
+
+### `revokedSessions`
+`_id` = id-ul sesiunii (`jti` din JWT), `expiresAt` (TTL). Sesiuni închise cu „Ieși din cont” înainte să expire.
+
+### `rateLimits`
+`_id` = limitator + cheie (IP, IP + email, utilizator), `hits`, `expiresAt` (TTL). Contoarele limitatoarelor, comune pentru toate instanțele serverului.
 
 ## Campanii și video
 

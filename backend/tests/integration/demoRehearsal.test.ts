@@ -149,7 +149,8 @@ describe.runIf(available)("repetiția de demo, cap-coadă", () => {
     expect(approved.status, JSON.stringify(approved.body)).toBe(200);
     expect(approved.body.data.status).toBe("APPROVED");
 
-    postedAt = new Date(Date.now() - 60_000);
+    // La demo: „Am postat” cu ora de ieri, ca raportul generat acum să aibă cifrele primei zile.
+    postedAt = new Date(Date.now() - 26 * 3_600_000);
     const posted = await iulia.post(`/api/influencer/submissions/${v2Id}/posted`)
       .send({ url: "https://www.tiktok.com/@iulia.scs/video/7400000000000000001", postedAt: postedAt.toISOString() });
     expect(posted.status, JSON.stringify(posted.body)).toBe(200);
@@ -168,6 +169,8 @@ describe.runIf(available)("repetiția de demo, cap-coadă", () => {
     expect(report.status, JSON.stringify(report.error)).toBe("READY");
     expect(report.data.brief.requirements.find((r: { id: string }) => r.id === "r3")).toMatchObject({ passed: true, second: 3.5 });
     expect(report.data.source).toBe("MOCK");
+    expect(report.data.metrics.views).toBeGreaterThan(0);
+    expect(report.score).toBeGreaterThan(5);
 
     const history = (await cartofiseria.get("/api/sponsor/history").expect(200)).body.data as { id: string }[];
     expect(history.some((h) => h.id === reportId)).toBe(true);

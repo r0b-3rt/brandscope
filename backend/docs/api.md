@@ -6,8 +6,8 @@ Adresa de bază: `http://localhost:4000/api` (frontendul trece prin proxy-ul `/a
 - Răspuns reușit: `{ "data": ... }` (listele au și `meta: { page, limit, total, pages }`).
 - Eroare: `{ "error": { "code", "message", "details?" } }`, mesaj în română, fără stack trace.
 - Coduri de eroare: `VALIDATION_ERROR` (400, `details` = `[{ path, message }]`), `BAD_REQUEST` (400),
-  `UNAUTHORIZED` (401), `FORBIDDEN` / `EMAIL_NOT_VERIFIED` (403), `NOT_FOUND` (404), `CONFLICT` (409),
-  `PAYLOAD_TOO_LARGE` (413), `ACCOUNT_LOCKED` (423), `RATE_LIMITED` (429), `SERVICE_UNAVAILABLE` (503), `INTERNAL_ERROR` (500).
+  `INVALID_TOKEN` (400, link din email expirat sau folosit), `UNAUTHORIZED` (401), `FORBIDDEN` / `EMAIL_NOT_VERIFIED` (403),
+  `NOT_FOUND` (404), `CONFLICT` (409), `PAYLOAD_TOO_LARGE` (413), `RATE_LIMITED` (429), `SERVICE_UNAVAILABLE` (503), `INTERNAL_ERROR` (500).
 - Liste: `?page=1&limit=20` (implicit 20, maxim 100).
 - Fiecare răspuns are antetul `x-request-id`.
 
@@ -23,34 +23,87 @@ Adresa de bază: `http://localhost:4000/api` (frontendul trece prin proxy-ul `/a
 
 ## Autentificare
 Sesiunea e un JWT în cookie-ul `bs_token` (`httpOnly`, `sameSite=lax`, `secure` în producție, 7 zile).
+Frontendul nu citește și nu salvează tokenul: trimite cererile cu `credentials: "include"` și browserul pune cookie-ul.
 Pentru teste din linia de comandă merge și antetul `Authorization: Bearer <token>`.
 Rutele protejate răspund **401** fără sesiune validă și **403** când tipul contului sau rolul nu au voie.
 
+Sesiunea nu mai e acceptată (401) după: „Ieși din cont”, „Ieși de peste tot”, resetarea sau schimbarea parolei.
+La **orice 401** pe o rută protejată, frontendul trimite utilizatorul la `/login`.
+
+**Paginile pe care frontendul trebuie să le aibă** (linkurile din emailuri duc aici):
+
+| Pagina | Ce face |
+|---|---|
+| `/verify-email?token=...` | trimite tokenul la `POST /api/auth/verify-email`; la 200 utilizatorul e logat |
+| `/reset-password?token=...` | `POST /api/auth/reset-password/check`, apoi formularul de parolă nouă → `POST /api/auth/reset-password` |
+| `/forgot-password` | formular cu emailul → `POST /api/auth/forgot-password` |
+| `/login` | formularul de login (și link spre `/forgot-password`) |
+
+Tokenul din URL se citește o dată și se trimite în **body** (niciodată în query la API). După folosire, scoate-l din bara de adrese (`history.replaceState`).
+
+**Reguli pentru parolele noi** (sign-up, resetare, schimbare), de afișat lângă câmp:
+minim **10 caractere**, maxim 72 de octeți (diacriticele ocupă câte 2), fără spații la început/sfârșit,
+cel puțin 4 caractere diferite, nu o parolă foarte comună, nu conține partea din fața `@` a emailului.
+Opțional (`PASSWORD_BREACH_CHECK=true`): nu apare în listele publice de parole furate.
+Erorile vin ca 400 `VALIDATION_ERROR` cu `details: [{ path: "password" | "newPassword" | "currentPassword", message }]`.
+
+**Limite** (răspuns 429 `RATE_LIMITED`, cu antetul `RateLimit` care spune când se poate reîncerca):
+login 30 / 15 min per IP și **5 parole greșite / 15 min per IP + cont** (contul nu se blochează pentru alții);
+sign-up 10 / oră per IP; emailuri (confirmare, resetare) 10 / oră per IP și 5 / oră per adresă;
+linkuri din email 20 / 15 min per IP; schimbarea parolei 5 încercări greșite / 15 min per utilizator.
+
 ### `POST /api/auth/signup`
-Doar sponsori (`BRAND`) și influenceri (`CREATOR`). Limită: 10 pe oră per IP.
+Doar sponsori (`BRAND`) și influenceri (`CREATOR`).
 ```json
-{ "email": "marketing@cartofiseria.ro", "password": "minim 8 caractere", "type": "BRAND", "organizationName": "Cartofiseria", "niche": "food" }
+{ "email": "marketing@cartofiseria.ro", "password": "minim 10 caractere", "type": "BRAND", "organizationName": "Cartofiseria", "niche": "food" }
 ```
 - 201 `{ data: { message } }`. Trimite linkul `CLIENT_URL/verify-email?token=...` (24 h, o folosire).
-  **Fără SMTP, linkul apare în consola serverului** (`SMTP neconfigurat: linkul de verificare e aici`).
-- 409 `CONFLICT` dacă emailul există. 400 `VALIDATION_ERROR` (ex: `type: "FESTIVAL"`, parolă scurtă).
+  **Fără SMTP (doar în dezvoltare), linkul apare în consola serverului** (`SMTP neconfigurat: emailul nu a plecat`).
+- **Același 201 și dacă emailul există deja** (nu dezvăluim cine are cont). Contul existent primește pe email
+  fie un link nou de confirmare (dacă nu era confirmat), fie mesajul „Ai deja un cont” cu linkuri spre login și resetare.
+  Frontendul arată mereu: „Verifică-ți emailul”.
+- 400 `VALIDATION_ERROR` (ex: `type: "FESTIVAL"`, parolă slabă).
 
 ### `POST /api/auth/verify-email`
 `{ "token": "..." }` → 200 cu același corp ca `/me` și cookie de sesiune (intră direct în cont).
-400 dacă linkul a expirat sau a fost folosit.
+400 `INVALID_TOKEN` dacă linkul a expirat sau a fost folosit (frontendul oferă „Retrimite linkul”).
 
 ### `POST /api/auth/resend-verification`
-`{ "email": "..." }` → 200, mereu același mesaj (nu dezvăluie dacă emailul există). Invalidează linkul vechi. Limită: 5 pe oră.
+`{ "email": "..." }` → 200, mereu același mesaj (nu dezvăluie dacă emailul există). Invalidează linkul vechi.
 
 ### `POST /api/auth/login`
-`{ "email": "...", "password": "..." }` (festivalul pune codul de acces la parolă). Limită: 20 la 15 minute per IP.
+`{ "email": "...", "password": "..." }` (festivalul pune codul de acces la parolă).
 - 200 cu corpul `/me` și cookie.
 - 401 `UNAUTHORIZED` „Email sau parolă greșită.” (același mesaj și pentru email inexistent).
-- 403 `EMAIL_NOT_VERIFIED`.
-- 423 `ACCOUNT_LOCKED` după **5** parole greșite la rând: blocat 15 minute (și cu parola corectă).
+- 403 `EMAIL_NOT_VERIFIED` (doar cu parola corectă) → frontendul oferă „Retrimite linkul de confirmare”.
+- 429 `RATE_LIMITED` după 5 parole greșite → frontendul arată mesajul și linkul „Ai uitat parola?”.
 
 ### `POST /api/auth/logout`
-Șterge cookie-ul. 200.
+Închide sesiunea curentă (tokenul nu mai merge nici dacă a fost copiat) și șterge cookie-ul. 200, și fără sesiune.
+
+### `POST /api/auth/logout-all` (autentificat)
+Închide sesiunile de pe **toate** dispozitivele, inclusiv cea curentă. 200.
+
+### `POST /api/auth/forgot-password`
+`{ "email": "..." }` → 200, **mereu același mesaj**. Dacă există contul, trimite `CLIENT_URL/reset-password?token=...`
+(valabil **60 de minute**, o folosire; un link nou îl anulează pe cel vechi).
+
+### `POST /api/auth/reset-password/check`
+`{ "token": "..." }` → 200 `{ data: { email: "ma*******@cartofiseria.ro" } }` dacă linkul e bun (arată formularul),
+400 `INVALID_TOKEN` dacă nu (arată „Linkul a expirat” + buton spre `/forgot-password`).
+
+### `POST /api/auth/reset-password`
+`{ "token": "...", "password": "parola nouă" }` → 200 cu corpul `/me` și cookie (utilizatorul e logat direct).
+- Toate celelalte sesiuni sunt închise; contul primește emailul „Parola a fost schimbată”.
+- Confirmă și emailul, dacă nu era confirmat.
+- 400 `VALIDATION_ERROR` pentru parolă slabă (linkul **rămâne valabil**, utilizatorul poate încerca altă parolă).
+- 400 `INVALID_TOKEN` dacă linkul a expirat sau a fost folosit.
+
+### `POST /api/auth/change-password` (autentificat)
+`{ "currentPassword": "...", "newPassword": "..." }` → 200 cu corpul `/me` și **cookie nou** (dispozitivul curent rămâne logat).
+- Celelalte dispozitive ies din cont; contul primește emailul „Parola a fost schimbată”.
+- 400 `VALIDATION_ERROR` cu `path: "currentPassword"` dacă parola actuală e greșită,
+  sau `path: "newPassword"` dacă parola nouă e slabă ori identică cu cea actuală.
 
 ### `GET /api/auth/me`
 ```json
@@ -401,6 +454,8 @@ Postările din campaniile festivalului: `{ creatorName, creatorRating, brandName
 Modelul de date: `docs/data-model.md`. Indexuri: `npm run db:indexes`.
 
 ## Conturi de test (`npm run seed`)
+Scenariul de prezentare, pas cu pas, și ce faci dacă ceva nu merge: `docs/demo.md`.
+
 Seed-ul se poate rula oricând: șterge doar datele conturilor `@demo.brandscope.ro` și le recreează, cu date relative la ziua rulării.
 Toate cifrele din seed sunt marcate `MOCK` (trafic: `SIMULATOR`), deci interfața scrie „date de exemplu”.
 
