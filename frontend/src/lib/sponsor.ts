@@ -1,7 +1,7 @@
 import { api } from "./api";
 import type { Campaign as InfluencerCampaign, Dashboard as InfluencerDashboard, Platform } from "./influencer";
 
-// Contractul cu backend-ul: backend/docs/api.md, secțiunea „Campanii”.
+// Contractul cu backend-ul: docs/api.md, secțiunea „Campanii”.
 // Id-urile câmpurilor din formular sunt aceleași cu cheile din cereri și răspunsuri.
 
 export type CampaignStatus = "DRAFT" | "ACTIVE" | "COMPLETED" | "CANCELLED";

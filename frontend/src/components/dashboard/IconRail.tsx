@@ -1,7 +1,17 @@
 import type { ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 
-const svg = { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+const svg = {
+    width: 22,
+    height: 22,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.8,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+};
 
 const ICONS = {
     dashboard: (
@@ -51,7 +61,6 @@ function Tip({ children }: { children: ReactNode }) {
 }
 
 const item = "group relative grid size-11 place-items-center rounded-2xl transition-colors";
-
 
 const initials = (name: string) =>
     name
@@ -117,7 +126,12 @@ export default function IconRail({ name, role, onSignOut }: { name: string; role
             </nav>
 
             {/* deconectare */}
-            <button type="button" onClick={onSignOut} aria-label={t.rail.signOut} className={`${item} text-red-400 outline-none hover:bg-red-500/15 hover:text-red-300 focus-visible:bg-red-500/15`}>
+            <button
+                type="button"
+                onClick={onSignOut}
+                aria-label={t.rail.signOut}
+                className={`${item} text-red-400 outline-none hover:bg-red-500/15 hover:text-red-300 focus-visible:bg-red-500/15`}
+            >
                 {ICONS.logout}
                 <Tip>{t.rail.signOut}</Tip>
             </button>
