@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import LanguageToggle from "@/shared/i18n/LanguageToggle";
@@ -11,6 +11,15 @@ export type NavItem = { label: string; href?: string; to?: string };
 export default function MobileMenu({ items }: { items: NavItem[] }) {
     const { t } = useI18n();
     const [open, setOpen] = useState(false);
+    const trigger = useRef<HTMLButtonElement>(null);
+    // locul butonului hamburger: ✕ se pune exact peste el, ca să nu se mute nimic când se deschide meniul
+    const [spot, setSpot] = useState({ top: 24, left: 0, size: 44 });
+
+    const openMenu = () => {
+        const r = trigger.current?.getBoundingClientRect();
+        if (r) setSpot({ top: r.top, left: r.left, size: r.width });
+        setOpen(true);
+    };
 
     useEffect(() => {
         if (!open) return;
@@ -30,11 +39,12 @@ export default function MobileMenu({ items }: { items: NavItem[] }) {
     return (
         <>
             <button
+                ref={trigger}
                 type="button"
                 aria-label={t.nav.menu}
                 aria-expanded={open}
                 aria-haspopup="dialog"
-                onClick={() => setOpen(true)}
+                onClick={openMenu}
                 className="magnetic relative grid size-11 place-items-center rounded-xl border border-white/15 bg-white/5 backdrop-blur-md transition-colors hover:bg-white/10"
             >
                 <span aria-hidden="true" className="flex w-5 flex-col gap-[5px]">
@@ -55,24 +65,21 @@ export default function MobileMenu({ items }: { items: NavItem[] }) {
                         open ? "visible opacity-100" : "invisible opacity-0"
                     }`}
                 >
-                    <div className="flex items-center justify-between">
-                        <Link to="/" onClick={close} className="font-brand text-3xl leading-none">
-                            BrandScope<span className="text-accent">.</span>
-                        </Link>
-                        <button
-                            type="button"
-                            aria-label={t.nav.close}
-                            onClick={close}
-                            className="relative grid size-11 place-items-center rounded-xl border border-white/15 bg-white/5 transition-colors hover:bg-white/10"
-                        >
-                            <span aria-hidden="true" className="relative block size-5">
-                                <span className="absolute left-0 top-1/2 h-[1.5px] w-full rotate-45 bg-paper" />
-                                <span className="absolute left-0 top-1/2 h-[1.5px] w-full -rotate-45 bg-paper" />
-                            </span>
-                        </button>
-                    </div>
+                    {/* ✕ stă exact unde era hamburgerul */}
+                    <button
+                        type="button"
+                        aria-label={t.nav.close}
+                        onClick={close}
+                        style={{ top: spot.top, left: spot.left, width: spot.size, height: spot.size }}
+                        className="absolute grid place-items-center rounded-xl border border-white/15 bg-white/5 transition-colors hover:bg-white/10"
+                    >
+                        <span aria-hidden="true" className="relative block size-5">
+                            <span className="absolute left-0 top-1/2 h-[1.5px] w-full rotate-45 bg-paper" />
+                            <span className="absolute left-0 top-1/2 h-[1.5px] w-full -rotate-45 bg-paper" />
+                        </span>
+                    </button>
 
-                    <ul className="mt-12 flex flex-1 flex-col gap-1">
+                    <ul style={{ marginTop: spot.top + spot.size + 24 }} className="flex flex-1 flex-col gap-1">
                         {items.map((l, i) => {
                             const cls = `block py-3 font-heading text-[clamp(1.6rem,8vw,3rem)] font-extrabold leading-tight tracking-tighter transition-all duration-500 ${
                                 l.to ? "text-accent" : "text-paper"
