@@ -19,8 +19,8 @@ export const SUBMISSION_STATUSES = [
 ] as const;
 export type SubmissionStatus = (typeof SUBMISSION_STATUSES)[number];
 
-/** AI = răspuns nou; SAVED = plasa de siguranță pentru v1/v2; TEMPLATE = șablon când AI-ul a picat. */
-export const ANALYSIS_SOURCES = ["AI", "SAVED", "TEMPLATE"] as const;
+/** AI = răspuns nou; SAVED = plasa de siguranță pentru v1/v2; TEMPLATE = șablon când AI-ul a picat; MOCK = date de exemplu (seed). */
+export const ANALYSIS_SOURCES = ["AI", "SAVED", "TEMPLATE", "MOCK"] as const;
 
 const requirementResultSchema = new Schema(
   {
