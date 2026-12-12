@@ -64,21 +64,45 @@ Index **TTL** pe `expiresAt`: MongoDB șterge singur tokenurile expirate. La fol
 ## Campanii și video
 
 ### `campaigns`
+Doar brandul creează campanii; fiecare influencer invitat are un element în `deliverables[]` (o invitație).
+Id-urile câmpurilor sunt aceleași ca în formular (`GET /api/sponsor/campaigns/form`, definit în `campaigns/campaignForm.ts`).
+
 | Câmp | Tip | Note |
 |---|---|---|
 | brandId | → organizations (BRAND) | |
 | festivalId | → organizations (FESTIVAL) \| null | |
 | title, product | string | |
-| startsAt, endsAt | Date \| null | perioada campaniei (calendar); `endsAt ≥ startsAt` |
+| description | string \| null | detalii pentru influencer (max 4000) |
+| startsAt, endsAt | Date \| null | perioada campaniei (calendar); `endsAt ≥ startsAt`. La publicare: implicit acum / ultimul termen |
 | discountCode | string \| null | uppercase |
 | targetUrl | string \| null | unde duce `/r/:code` |
-| budget | int (bani) | |
+| budget | int (bani) | acoperă onorariile livrabilelor `DRAFT` / `INVITED` / `ACCEPTED` |
 | cpm | int (bani) | cost la 1000 de afișări, ≥ 1 |
 | requirements[] | `{ id, text, type }` | `type`: `SPOKEN`, `VISUAL`, `ON_SCREEN_TEXT`, `DISCOUNT_CODE`, `HASHTAG`, `OTHER`; `id` unic în campanie |
-| deliverables[] | `{ creatorId, slots[{platform, count}], deadline, fee, expectedViews, status, invitedAt, respondedAt, declineReason, completedAt }` | cel puțin un slot; un influencer o singură dată. `status`: `INVITED` → `ACCEPTED` \| `DECLINED` (doar brandul creează campanii, influencerul răspunde). `completedAt` = data ultimei postări cerute; onorariul e câștigat atunci. Livrabilele vechi fără `status` sunt tratate ca `ACCEPTED`. |
-| status | `DRAFT` \| `ACTIVE` \| `COMPLETED` \| `CANCELLED` | |
+| deliverables[] | vezi mai jos | un influencer o singură dată |
+| status | `DRAFT` \| `ACTIVE` \| `COMPLETED` \| `CANCELLED` | `DRAFT` e invizibilă pentru influenceri |
+| publishedAt, completedAt, cancelledAt | Date \| null | momentele schimbării de stare |
+| cancelReason | string \| null | |
 
-Indexuri: `(brandId, createdAt desc)`, `festivalId`, `(deliverables.creatorId, endsAt)`.
+**`deliverables[]`** (invitația unui influencer):
+
+| Câmp | Tip | Note |
+|---|---|---|
+| creatorId | → organizations (CREATOR) | |
+| slots[] | `{ platform, count }` | cel puțin unul; o platformă o singură dată |
+| deadline | Date | termenul clipurilor |
+| fee | int (bani) | onorariul |
+| expectedViews | int ≥ 1 | ținta de vizualizări |
+| status | `DRAFT` \| `INVITED` \| `ACCEPTED` \| `DECLINED` \| `EXPIRED` \| `REVOKED` | lipsă (date vechi) = `ACCEPTED` |
+| invitedAt | Date \| null | la publicare / invitare / ofertă nouă |
+| expiresAt | Date \| null | `min(invitedAt + 72 h, deadline)`; după, `EXPIRED` |
+| respondedAt | Date \| null | acceptare sau refuz |
+| declineReason | string \| null | |
+| completedAt | Date \| null | data ultimei postări cerute; onorariul e câștigat atunci |
+| history[] | `{ type, at, by, reason, fee, deadline }` | `type`: `INVITED`, `REINVITED`, `ACCEPTED`, `DECLINED`, `EXPIRED`, `REVOKED`, `COMPLETED`; `by`: `BRAND`, `CREATOR`, `SYSTEM` |
+
+Indexuri: `(brandId, createdAt desc)`, `festivalId`, `(deliverables.creatorId, endsAt)`,
+`(status, deliverables.status, deliverables.expiresAt)` și `(status, endsAt)` pentru jobul care expiră invitațiile și încheie campaniile.
 
 ### `submissions`
 | Câmp | Tip | Note |
