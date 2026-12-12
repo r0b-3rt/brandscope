@@ -66,17 +66,15 @@ export function MainSkeleton() {
 export default function FullDashboardSkeleton() {
     return (
         <div className="min-h-svh font-sans text-paper">
-            <div className="mx-auto grid max-w-[96rem] gap-6 p-3 sm:p-5 lg:grid-cols-[14rem_1fr]">
-                <aside className="hidden flex-col justify-between gap-8 py-2 lg:flex">
-                    <div className="flex flex-col gap-8">
-                        <div className={`${bar} h-8 w-36 animate-pulse`} />
-                        <div className="flex flex-col gap-2">
-                            {[0, 1, 2, 3].map(i => (
-                                <div key={i} className={`${block} h-11`} />
-                            ))}
-                        </div>
+            <div className="mx-auto grid max-w-[96rem] gap-6 p-3 sm:p-5 lg:grid-cols-[4.5rem_1fr]">
+                <aside className="hidden lg:flex lg:h-[calc(100svh-2.5rem)] lg:flex-col lg:items-center lg:justify-between lg:rounded-3xl lg:border lg:border-paper/10 lg:py-4">
+                    <div className="size-11 animate-pulse rounded-full bg-paper/10" />
+                    <div className="flex flex-col gap-2">
+                        {[0, 1, 2, 3].map(i => (
+                            <div key={i} className="size-11 animate-pulse rounded-2xl bg-paper/[0.07]" />
+                        ))}
                     </div>
-                    <div className={`${block} h-16`} />
+                    <div className="size-11 animate-pulse rounded-2xl bg-paper/[0.07]" />
                 </aside>
                 <main className="flex min-w-0 flex-col gap-5">
                     <div className="flex items-center justify-between">

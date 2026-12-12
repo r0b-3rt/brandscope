@@ -34,7 +34,7 @@ const BOXES = [
 
 // `magnetic` + `.edge-glow` (din index.css) = același arc luminos pe border ca la butoane; la hover crește la 103% (cu GSAP, ca să meargă împreună cu animația de intrare)
 const boxClass =
-    "magnetic relative flex cursor-pointer min-h-48 flex-col gap-6 rounded-3xl border border-paper/15 p-6 hover:z-10 sm:p-8";
+    "magnetic relative flex cursor-pointer min-h-48 flex-col gap-6 rounded-3xl border border-paper/15 p-6 transition-colors duration-300 hover:z-10 hover:bg-white/5 sm:p-8";
 
 function Box({ n, title, text }: (typeof BOXES)[number]) {
     return (

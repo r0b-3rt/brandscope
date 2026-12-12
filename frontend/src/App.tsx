@@ -5,6 +5,7 @@ import WhatWeDo from './components/WhatWeDo'
 import HowItWorks from './components/HowItWorks'
 import ContactScene from './components/ContactScene'
 import ScrollToTop from './components/ScrollToTop'
+import CustomCursor from './components/CustomCursor'
 import LoginPage from './pages/LoginPage'
 import SignUpPage from './pages/SignUpPage'
 import ForgotPasswordPage from './pages/ForgotPasswordPage'
@@ -21,6 +22,7 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
       <ScrollToTop />
+      <CustomCursor />
       <Routes>
         <Route
           path="/"
