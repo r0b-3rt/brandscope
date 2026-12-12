@@ -39,8 +39,8 @@ export default function CustomCursor() {
         const setHover = (on: boolean) => {
             if (on === hovering) return;
             hovering = on;
-            // pe element interactiv: plusul crește și se rotește, devenind „×”
-            gsap.to(pl, { scale: on ? 1.6 : 1, rotation: on ? 45 : 0, duration: 0.3, ease: "back.out(2)", overwrite: "auto" });
+            // pe element interactiv: plusul se rotește în „×”, la aceeași mărime
+            gsap.to(pl, { scale: 1, rotation: on ? 45 : 0, duration: 0.3, ease: "back.out(2)", overwrite: "auto" });
         };
 
         const onMove = (e: PointerEvent) => {
@@ -77,11 +77,11 @@ export default function CustomCursor() {
 
         const onDown = (e: PointerEvent) => {
             if (e.pointerType !== "mouse") return;
-            gsap.to(pl, { scale: hovering ? 1.2 : 0.7, duration: 0.12, ease: "power2.out", overwrite: "auto" });
+            gsap.to(pl, { scale: 0.65, duration: 0.12, ease: "power2.out", overwrite: "auto" }); // la click se micșorează
             if (!reduced) splash(e.clientX, e.clientY);
         };
         const onUp = () => {
-            gsap.to(pl, { scale: hovering ? 1.6 : 1, duration: 0.35, ease: "back.out(2.5)", overwrite: "auto" });
+            gsap.to(pl, { scale: 1, duration: 0.35, ease: "back.out(2.5)", overwrite: "auto" });
         };
         const onLeave = () => {
             gsap.to(r, { autoAlpha: 0, duration: 0.2 });

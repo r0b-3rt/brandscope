@@ -173,12 +173,6 @@ export default function SignUpPage() {
                     </form>
 
                     <div className="flex flex-col gap-2 border-t border-paper/10 pt-6 text-sm text-paper/60">
-                        <p>
-                            Ai deja cont?{" "}
-                            <Link to="/login" className={linkClass}>
-                                Intră în cont
-                            </Link>
-                        </p>
                         <p>Vei primi un email de confirmare, iar contul se activează după ce îl verifici.</p>
                     </div>
                 </>

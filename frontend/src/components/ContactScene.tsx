@@ -3,6 +3,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useRef } from "react";
 import { usePinnedScene } from "../hooks/usePinnedScene";
+import EmailMenu from "./EmailMenu";
 import LinesBackdrop from "./LinesBackdrop";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
@@ -96,7 +97,7 @@ export default function ContactScene() {
 
     return (
         // -mt-[100svh]: scena se suprapune peste ultimul ecran din „Cum funcționează?”, ca vălul să-l poată acoperi
-        <section ref={ref} className="relative -mt-[100svh]">
+        <section ref={ref} className="pointer-events-none relative -mt-[100svh]">
             <span data-anchor id="contact" aria-hidden="true" className="absolute left-0 top-0 h-px w-px" />
 
             <div data-stage className="pointer-events-none sticky top-0 h-svh overflow-hidden">
@@ -131,14 +132,10 @@ export default function ContactScene() {
                         {/* coloana din dreapta: paragraf, buton, email */}
                         <div className="pointer-events-auto flex flex-col items-start gap-5 lg:max-w-md lg:items-end lg:text-right">
                             <p className="text-base text-paper/70 sm:text-lg">
-                                Pentru festivaluri, agenții și branduri care vor să vadă ce a adus, de fapt, o sponsorizare.
+                                Pentru festivaluri, agenții și branduri care vor să vadă ce a adus, de fapt, o
+                                sponsorizare.
                             </p>
-                            <a
-                                href="mailto:brandscope2026@gmail.com"
-                                className="font-heading text-lg font-bold underline decoration-2 underline-offset-4 transition-colors hover:text-accent sm:text-3xl"
-                            >
-                                brandscope2026@gmail.com
-                            </a>
+                            <EmailMenu email="brandscope2026@gmail.com" />
                         </div>
                     </div>
                 </div>

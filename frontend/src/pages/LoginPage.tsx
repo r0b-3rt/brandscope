@@ -115,12 +115,6 @@ export default function LoginPage() {
 
             <div className="flex flex-col gap-2 border-t border-paper/10 pt-6 text-sm text-paper/60">
                 <p>
-                    Nu ai cont?{" "}
-                    <Link to="/signup/influencer" className={linkClass}>
-                        Creează cont
-                    </Link>
-                </p>
-                <p>
                     Conturile de festival le creăm noi.{" "}
                     <a href="mailto:brandscope2026@gmail.com" className={linkClass}>
                         Scrie-ne
