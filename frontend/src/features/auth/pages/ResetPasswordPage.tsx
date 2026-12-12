@@ -64,7 +64,7 @@ export default function ResetPasswordPage() {
     };
 
     return (
-        <AuthShell other={{ label: t.auth.loginLink, to: "/login" }}>
+        <AuthShell>
             {state.kind === "checking" && (
                 <div className="flex flex-col gap-2">
                     <h1 className="font-heading text-4xl font-extrabold leading-none tracking-tighter sm:text-5xl">

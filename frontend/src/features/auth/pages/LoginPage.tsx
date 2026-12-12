@@ -62,7 +62,7 @@ export default function LoginPage() {
     };
 
     return (
-        <AuthShell other={{ label: t.auth.signUpLink, to: "/signup/influencer" }}>
+        <AuthShell>
             <div className="flex flex-col gap-2">
                 <h1 className="font-heading text-4xl font-extrabold leading-none tracking-tighter sm:text-5xl">
                     {t.login.title}<span className="text-accent">.</span>
@@ -113,16 +113,13 @@ export default function LoginPage() {
                 )}
 
                 <SubmitButton loading={loading}>{t.login.submit}</SubmitButton>
-            </form>
-
-            <div className="flex flex-col gap-2 border-t border-paper/10 pt-6 text-sm text-paper/60">
-                <p>
-                    {t.login.festival}{" "}
-                    <a href="mailto:brandscope2026@gmail.com" className={linkClass}>
-                        {t.login.writeUs}
-                    </a>
+                <p className="text-center text-sm text-paper/60">
+                    {t.login.noAccount}{" "}
+                    <Link to="/signup/influencer" className={linkClass}>
+                        {t.auth.signUpLink}
+                    </Link>
                 </p>
-            </div>
+            </form>
         </AuthShell>
     );
 }

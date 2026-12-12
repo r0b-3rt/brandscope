@@ -32,7 +32,7 @@ export default function ForgotPasswordPage() {
     };
 
     return (
-        <AuthShell other={{ label: t.auth.loginLink, to: "/login" }}>
+        <AuthShell>
             {sent ? (
                 <>
                     <div className="flex flex-col gap-2">

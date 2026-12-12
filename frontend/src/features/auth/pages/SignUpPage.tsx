@@ -1,14 +1,19 @@
 import type { FormEvent } from "react";
-import { useEffect, useState } from "react";
-import { Link, NavLink, Navigate, useParams } from "react-router-dom";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import gsap from "gsap";
+import { Flip } from "gsap/Flip";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import AuthShell, { SubmitButton, linkClass } from "@/features/auth/components/AuthShell";
 import Field from "@/features/auth/components/Field";
+import SignupCard from "@/features/auth/components/SignupCard";
 import FormAlert from "@/features/auth/components/FormAlert";
-import PasswordRules, { passwordOk } from "@/features/auth/components/PasswordRules";
+import { passwordOk } from "@/features/auth/components/PasswordRules";
 import { useI18n } from "@/shared/i18n/LanguageContext";
 import { fieldErrors } from "@/shared/lib/api";
 import type { Role } from "@/features/auth/auth";
 import { PASSWORD_MIN, isEmail, resendVerification, signUp } from "@/features/auth/auth";
+
+gsap.registerPlugin(Flip);
 
 const ROLE_KEYS: Role[] = ["influencer", "sponsor"];
 
@@ -16,6 +21,7 @@ const RESEND_SECONDS = 30;
 
 export default function SignUpPage() {
     const { role } = useParams();
+    const navigate = useNavigate();
     const { t, apiError } = useI18n();
     const ROLES = ROLE_KEYS.map(key => ({ key, ...t.signup.roles[key] }));
     const current = ROLES.find(r => r.key === role);
@@ -29,6 +35,32 @@ export default function SignUpPage() {
     const [verifying, setVerifying] = useState(false); // după creare: pasul „verifică emailul”
     const [cooldown, setCooldown] = useState(0);
     const [resent, setResent] = useState(false);
+
+    // schimbarea tipului de cont: cele două panouri își schimbă locurile, animat (FLIP: stare înainte, mișcare după)
+    const formPanel = useRef<HTMLDivElement>(null);
+    const cardPanel = useRef<HTMLDivElement>(null);
+    const formInner = useRef<HTMLDivElement>(null);
+    const flipState = useRef<Flip.FlipState | null>(null);
+    const switchRole = (r: Role) => {
+        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches && formPanel.current && cardPanel.current) {
+            flipState.current = Flip.getState([formPanel.current, cardPanel.current]);
+        }
+        navigate(`/signup/${r}`);
+    };
+    useLayoutEffect(() => {
+        const st = flipState.current;
+        if (!st) return;
+        flipState.current = null;
+        // panourile își schimbă locurile, iar cardul se rotește 180° în același timp (vezi SignupCard); formularul nou apare spre final
+        Flip.from(st, { duration: 1.2, ease: "power2.inOut" });
+        if (formInner.current) gsap.fromTo(formInner.current, { autoAlpha: 0, y: 18 }, { autoAlpha: 1, y: 0, duration: 0.8, delay: 0.45, ease: "power2.out" });
+    }, [role]);
+    // la schimbarea tipului, câmpurile specifice (numele) pornesc de la zero
+    useEffect(() => {
+        setName("");
+        setErrors({});
+        setFormError("");
+    }, [role]);
 
     // numărătoarea inversă pentru „Retrimite emailul”
     useEffect(() => {
@@ -78,7 +110,7 @@ export default function SignUpPage() {
     };
 
     return (
-        <AuthShell other={{ label: t.auth.loginLink, to: "/login" }}>
+        <AuthShell wide={!verifying}>
             {verifying ? (
                 <>
                     <div className="flex flex-col gap-2">
@@ -121,36 +153,19 @@ export default function SignUpPage() {
                     </div>
                 </>
             ) : (
-                <>
+                <div
+                    // un singur chenar pentru ambele panouri, ca în design: formularul și cardul cu ilustrație stau înăuntru
+                    style={{ backgroundImage: "var(--grain)" }}
+                    className="grid gap-3 rounded-3xl border border-paper/15 bg-page p-3 sm:gap-4 sm:p-4 lg:grid-cols-2"
+                >
+                    <div ref={formPanel} className="flex flex-col gap-6 p-3 sm:p-6">
+                    <div key={current.key} ref={formInner} className="flex flex-col gap-6">
                     <div className="flex flex-col gap-2">
                         <h1 className="font-heading text-4xl font-extrabold leading-none tracking-tighter sm:text-5xl">
                             {t.signup.title}
                             <span className="text-accent">.</span>
                         </h1>
                         <p className="text-base text-paper/60">{current.hint}</p>
-                    </div>
-
-                    {/* tipul de cont: Influencer sau Sponsor */}
-                    <div
-                        role="tablist"
-                        aria-label={t.signup.accountType}
-                        className="grid grid-cols-2 gap-1 rounded-xl border border-paper/15 p-1"
-                    >
-                        {ROLES.map(r => (
-                            <NavLink
-                                key={r.key}
-                                to={`/signup/${r.key}`}
-                                role="tab"
-                                aria-selected={r.key === current.key}
-                                className={({ isActive }) =>
-                                    `flex h-11 items-center justify-center rounded-lg text-sm font-medium transition-colors ${
-                                        isActive ? "bg-accent text-midnight" : "text-paper/70 hover:text-paper"
-                                    }`
-                                }
-                            >
-                                {r.label}
-                            </NavLink>
-                        ))}
                     </div>
 
                     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
@@ -163,7 +178,6 @@ export default function SignUpPage() {
                                 setErrors(e => ({ ...e, organizationName: undefined }));
                             }}
                             error={errors.organizationName}
-                            hint={current.nameHint}
                             autoComplete="organization"
                             autoFocus
                         />
@@ -189,17 +203,24 @@ export default function SignUpPage() {
                                 setErrors(e => ({ ...e, password: undefined }));
                             }}
                             error={errors.password}
+                            popHint={t.auth.passwordPop(PASSWORD_MIN)}
                             autoComplete="new-password"
                         />
-                        <PasswordRules password={password} email={email.trim()} highlight={!!errors.password} />
                         {formError && <FormAlert>{formError}</FormAlert>}
                         <SubmitButton loading={loading}>{t.signup.submit(current.label.toLowerCase())}</SubmitButton>
+                        <p className="text-center text-sm text-paper/60">
+                            {t.signup.haveAccount}{" "}
+                            <Link to="/login" className={linkClass}>
+                                {t.auth.loginLink}
+                            </Link>
+                        </p>
                     </form>
-
-                    <div className="flex flex-col gap-2 border-t border-paper/10 pt-6 text-sm text-paper/60">
-                        <p>{t.signup.verifyNote}</p>
                     </div>
-                </>
+                    </div>
+                    <div ref={cardPanel} className={`relative z-10 ${role === "sponsor" ? "lg:order-first" : ""}`}>
+                        <SignupCard role={current.key} onSwitch={switchRole} />
+                    </div>
+                </div>
             )}
         </AuthShell>
     );
