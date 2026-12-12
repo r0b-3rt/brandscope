@@ -1,6 +1,7 @@
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { Dashboard } from "../../lib/influencer";
 import { formatDay, formatScore } from "../../lib/format";
+import { useI18n } from "../../i18n/LanguageContext";
 import Card, { CardLabel } from "./Card";
 
 type Point = { label: string; score: number; title: string };
@@ -19,6 +20,7 @@ function Tip({ active, payload }: { active?: boolean; payload?: { payload: Point
 
 // Graficul notei: pe unde a urcat și pe unde a coborât, raport cu raport.
 export default function ScoreChart({ history }: { history: Dashboard["scoreHistory"] }) {
+    const { t } = useI18n();
     const data: Point[] = history.map(h => ({ label: formatDay(h.at), score: h.score, title: h.title }));
     // axa se strânge în jurul notelor, ca urcușurile și coborâșurile să se vadă (între 0 și 10, cel puțin 3 puncte)
     const scores = data.map(d => d.score);
@@ -30,14 +32,14 @@ export default function ScoreChart({ history }: { history: Dashboard["scoreHisto
         <Card className="flex min-h-72 flex-col gap-4">
             <div className="flex items-start justify-between gap-4">
                 <div>
-                    <CardLabel>Evoluția scorului</CardLabel>
-                    <p className="mt-1 text-xs text-paper/50">Nota fiecărui raport, în ordine cronologică</p>
+                    <CardLabel>{t.chart.title}</CardLabel>
+                    <p className="mt-1 text-xs text-paper/50">{t.chart.subtitle}</p>
                 </div>
             </div>
 
             {data.length === 0 ? (
                 <div className="grid flex-1 place-items-center rounded-2xl border border-dashed border-paper/15 text-center text-sm text-paper/50">
-                    Nu ai încă niciun raport. Nota apare după ce un clip postat e analizat.
+                    {t.chart.empty}
                 </div>
             ) : (
                 <div className="min-h-56 flex-1">

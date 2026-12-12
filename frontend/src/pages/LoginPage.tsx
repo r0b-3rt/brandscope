@@ -4,12 +4,14 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import AuthShell, { SubmitButton, linkClass } from "../components/auth/AuthShell";
 import Field from "../components/auth/Field";
 import FormAlert from "../components/auth/FormAlert";
-import { ApiError, errorMessage, fieldErrors } from "../lib/api";
+import { ApiError, fieldErrors } from "../lib/api";
+import { useI18n } from "../i18n/LanguageContext";
 import { useAuth } from "../lib/AuthContext";
 import { isEmail, login, resendVerification } from "../lib/auth";
 
 export default function LoginPage() {
     const navigate = useNavigate();
+    const { t, apiError } = useI18n();
     const { user, loading: checking, setUser } = useAuth();
 
     const [email, setEmail] = useState("");
@@ -21,13 +23,13 @@ export default function LoginPage() {
     const [loading, setLoading] = useState(false);
 
     // cine e deja autentificat nu mai are ce căuta aici
-    if (!checking && user) return <Navigate to="/cont" replace />;
+    if (!checking && user) return <Navigate to="/" replace />;
 
     const onSubmit = async (e: FormEvent) => {
         e.preventDefault();
         const next: typeof errors = {};
-        if (!isEmail(email)) next.email = "Introdu o adresă de email validă.";
-        if (!password) next.password = "Introdu parola.";
+        if (!isEmail(email)) next.email = t.auth.validEmail;
+        if (!password) next.password = t.auth.enterPassword;
         setErrors(next);
         setFormError("");
         setUnverified(false);
@@ -38,12 +40,12 @@ export default function LoginPage() {
         try {
             const me = await login(email.trim(), password);
             setUser(me);
-            navigate("/cont", { replace: true });
+            navigate("/", { replace: true });
         } catch (err) {
             if (err instanceof ApiError && err.code === "EMAIL_NOT_VERIFIED") setUnverified(true);
             const fields = fieldErrors(err);
             if (Object.keys(fields).length) setErrors(fields);
-            else setFormError(errorMessage(err));
+            else setFormError(apiError(err));
         } finally {
             setLoading(false);
         }
@@ -52,25 +54,25 @@ export default function LoginPage() {
     const onResend = async () => {
         setResent("");
         try {
-            const r = await resendVerification(email.trim());
-            setResent(r.message);
+            await resendVerification(email.trim());
+            setResent(t.auth.resendNote);
         } catch (err) {
-            setFormError(errorMessage(err));
+            setFormError(apiError(err));
         }
     };
 
     return (
-        <AuthShell other={{ label: "Creează cont", to: "/signup/influencer" }}>
+        <AuthShell other={{ label: t.auth.signUpLink, to: "/signup/influencer" }}>
             <div className="flex flex-col gap-2">
                 <h1 className="font-heading text-4xl font-extrabold leading-none tracking-tighter sm:text-5xl">
-                    Intră în cont<span className="text-accent">.</span>
+                    {t.login.title}<span className="text-accent">.</span>
                 </h1>
-                <p className="text-base text-paper/60">Bine ai revenit. Folosește emailul și parola contului tău.</p>
+                <p className="text-base text-paper/60">{t.login.subtitle}</p>
             </div>
 
             <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
                 <Field
-                    label="Email"
+                    label={t.auth.email}
                     name="email"
                     type="email"
                     value={email}
@@ -83,7 +85,7 @@ export default function LoginPage() {
                     autoFocus
                 />
                 <Field
-                    label="Parolă"
+                    label={t.auth.password}
                     name="password"
                     type="password"
                     value={password}
@@ -96,7 +98,7 @@ export default function LoginPage() {
                 />
                 <div className="-mt-2 flex justify-end">
                     <Link to="/forgot-password" className="text-sm text-paper/60 underline underline-offset-4 transition-colors hover:text-accent">
-                        Ai uitat parola?
+                        {t.login.forgot}
                     </Link>
                 </div>
 
@@ -104,20 +106,20 @@ export default function LoginPage() {
                 {unverified && (
                     <div className="flex flex-col gap-2 text-sm text-paper/60">
                         <button type="button" onClick={onResend} className={`${linkClass} w-fit text-left`}>
-                            Retrimite emailul de confirmare
+                            {t.login.resend}
                         </button>
                         {resent && <FormAlert tone="info">{resent}</FormAlert>}
                     </div>
                 )}
 
-                <SubmitButton loading={loading}>Intră în cont</SubmitButton>
+                <SubmitButton loading={loading}>{t.login.submit}</SubmitButton>
             </form>
 
             <div className="flex flex-col gap-2 border-t border-paper/10 pt-6 text-sm text-paper/60">
                 <p>
-                    Conturile de festival le creăm noi.{" "}
+                    {t.login.festival}{" "}
                     <a href="mailto:brandscope2026@gmail.com" className={linkClass}>
-                        Scrie-ne
+                        {t.login.writeUs}
                     </a>
                 </p>
             </div>

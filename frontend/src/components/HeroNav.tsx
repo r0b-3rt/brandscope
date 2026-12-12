@@ -5,24 +5,25 @@ import { replayOnView } from "../hooks/replayOnView";
 import { HERO_SPEED, REVEAL_HIDDEN, REVEAL_SHOWN } from "../lib/motion";
 import ScribbleLink from "./ScribbleLink";
 import { useAuth } from "../lib/AuthContext";
+import { useI18n } from "../i18n/LanguageContext";
+import LanguageToggle from "../i18n/LanguageToggle";
 
 gsap.registerPlugin(useGSAP);
 
 // secțiunile paginii (ancore) + Login ultimul, care duce pe altă pagină
-const LINKS = [
-    { label: "Ce face?", href: "#ce-face" },
-    { label: "Cum funcționează?", href: "#cum-functioneaza" },
-    { label: "Contact", href: "#contact" },
-    { label: "Login", to: "/login" },
-];
-
 const linkClass = "text-paper/70 transition-colors hover:text-paper";
 
 export default function HeroNav() {
     const ref = useRef<HTMLElement>(null);
     const { user } = useAuth();
+    const { t } = useI18n();
     // dacă ești autentificat, „Login” devine „Contul meu”
-    const links = LINKS.map(l => (l.to && user ? { label: "Contul meu", to: "/cont" } : l));
+    const links = [
+        { label: t.nav.whatWeDo, href: "#ce-face" },
+        { label: t.nav.how, href: "#cum-functioneaza" },
+        { label: t.nav.contact, href: "#contact" },
+        user ? { label: t.nav.account, to: "/cont" } : { label: t.nav.login, to: "/login" },
+    ];
 
     useGSAP(
         () => {
@@ -53,10 +54,10 @@ export default function HeroNav() {
     );
 
     return (
-        <nav ref={ref} aria-label="Principal" className="self-end sm:self-auto">
+        <nav ref={ref} aria-label={t.nav.main} className="self-end sm:self-auto">
             <ul className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm font-medium lg:gap-x-5 xl:gap-x-6 xl:text-base">
                 {links.map(l => (
-                    <li key={l.label} data-nav-item>
+                    <li key={l.href ?? l.to} data-nav-item>
                         {l.to ? (
                             // Login: text accent, liniile desenate sunt albe ca să se vadă
                             <ScribbleLink to={l.to} className="text-accent" scribbleClass="text-paper">
@@ -69,6 +70,10 @@ export default function HeroNav() {
                         )}
                     </li>
                 ))}
+                {/* RO / EN, în dreapta de Login */}
+                <li data-nav-item>
+                    <LanguageToggle />
+                </li>
             </ul>
         </nav>
     );

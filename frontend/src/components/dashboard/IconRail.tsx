@@ -52,14 +52,6 @@ function Tip({ children }: { children: ReactNode }) {
 
 const item = "group relative grid size-11 place-items-center rounded-2xl transition-colors";
 
-// `to` = secțiune gata (link, activă după pagina curentă); fără `to` = „în curând”
-type Section = { key: keyof typeof ICONS; label: string; to?: string; end?: boolean };
-const SECTIONS: Section[] = [
-    { key: "dashboard", label: "Dashboard", to: "/cont", end: true },
-    { key: "campanii", label: "Campanii", to: "/cont/campanii" },
-    { key: "mesaje", label: "Mesaje" },
-    { key: "cont", label: "Cont" },
-];
 
 const initials = (name: string) =>
     name
@@ -70,7 +62,19 @@ const initials = (name: string) =>
         .join("");
 
 // Bara verticală din stânga, pe toată înălțimea: profilul sus, secțiunile la mijloc, deconectarea (roșie) jos.
+import { useI18n } from "../../i18n/LanguageContext";
+
+type Key = "dashboard" | "campanii" | "mesaje" | "cont";
+
 export default function IconRail({ name, role, onSignOut }: { name: string; role: string; onSignOut: () => void }) {
+    const { t } = useI18n();
+    // `to` = secțiune gata (link, activă după pagina curentă); fără `to` = „în curând”
+    const SECTIONS: { key: Key; label: string; to?: string; end?: boolean }[] = [
+        { key: "dashboard", label: t.rail.dashboard, to: "/", end: true },
+        { key: "campanii", label: t.rail.campaigns, to: "/cont/campanii" },
+        { key: "mesaje", label: t.rail.messages },
+        { key: "cont", label: t.rail.account },
+    ];
     return (
         <aside className="hidden lg:sticky lg:top-5 lg:flex lg:h-[calc(100svh-2.5rem)] lg:flex-col lg:items-center lg:justify-between lg:self-start lg:rounded-3xl lg:border lg:border-paper/15 lg:py-4">
             {/* profil */}
@@ -82,7 +86,7 @@ export default function IconRail({ name, role, onSignOut }: { name: string; role
             </div>
 
             {/* secțiunile */}
-            <nav aria-label="Dashboard" className="flex flex-col gap-2">
+            <nav aria-label={t.rail.dashboard} className="flex flex-col gap-2">
                 {SECTIONS.map(s =>
                     s.to ? (
                         <NavLink
@@ -101,21 +105,21 @@ export default function IconRail({ name, role, onSignOut }: { name: string; role
                         <span
                             key={s.key}
                             tabIndex={0}
-                            aria-label={`${s.label} (în curând)`}
+                            aria-label={`${s.label} (${t.rail.soon})`}
                             aria-disabled
                             className={`${item} outline-none text-paper/40 hover:bg-paper/5 hover:text-paper/70 focus-visible:text-paper/70`}
                         >
                             {ICONS[s.key]}
-                            <Tip>{`${s.label} · curând`}</Tip>
+                            <Tip>{`${s.label} · ${t.rail.soon}`}</Tip>
                         </span>
                     ),
                 )}
             </nav>
 
             {/* deconectare */}
-            <button type="button" onClick={onSignOut} aria-label="Deconectează-te" className={`${item} text-red-400 outline-none hover:bg-red-500/15 hover:text-red-300 focus-visible:bg-red-500/15`}>
+            <button type="button" onClick={onSignOut} aria-label={t.rail.signOut} className={`${item} text-red-400 outline-none hover:bg-red-500/15 hover:text-red-300 focus-visible:bg-red-500/15`}>
                 {ICONS.logout}
-                <Tip>Deconectează-te</Tip>
+                <Tip>{t.rail.signOut}</Tip>
             </button>
         </aside>
     );

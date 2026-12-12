@@ -5,6 +5,8 @@ import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import LinesBackdrop from "../LinesBackdrop";
 import ScribbleLink from "../ScribbleLink";
+import { useI18n } from "../../i18n/LanguageContext";
+import LanguageToggle from "../../i18n/LanguageToggle";
 
 gsap.registerPlugin(useGSAP);
 
@@ -41,9 +43,12 @@ export default function AuthShell({ children, other }: Props) {
                 <Link to="/" className="font-brand text-3xl leading-none">
                     BrandScope<span className="text-accent">.</span>
                 </Link>
-                <ScribbleLink to={other.to} className="text-sm font-medium text-accent sm:text-base" scribbleClass="text-paper">
-                    {other.label}
-                </ScribbleLink>
+                <div className="flex items-center gap-4 text-sm font-medium sm:gap-5 sm:text-base">
+                    <ScribbleLink to={other.to} className="text-accent" scribbleClass="text-paper">
+                        {other.label}
+                    </ScribbleLink>
+                    <LanguageToggle />
+                </div>
             </header>
 
             <main className="relative z-10 flex flex-1 items-center justify-center px-4 pb-16 pt-4 sm:px-6">
@@ -62,13 +67,14 @@ export default function AuthShell({ children, other }: Props) {
 
 // Butonul principal al formularelor
 export function SubmitButton({ loading, children }: { loading?: boolean; children: ReactNode }) {
+    const { t } = useI18n();
     return (
         <button
             type="submit"
             disabled={loading}
             className="inline-flex h-14 w-full items-center justify-center rounded-xl bg-accent px-8 text-base font-semibold text-midnight transition-opacity hover:opacity-90 disabled:opacity-60"
         >
-            {loading ? "Se trimite…" : children}
+            {loading ? t.auth.sending : children}
         </button>
     );
 }

@@ -6,7 +6,7 @@ import { MainSkeleton } from "../../components/dashboard/DashboardSkeleton";
 import DeadlineCalendar from "../../components/dashboard/DeadlineCalendar";
 import ScoreChart from "../../components/dashboard/ScoreChart";
 import SponsorShell from "../../components/sponsor/SponsorShell";
-import { errorMessage } from "../../lib/api";
+import { useI18n } from "../../i18n/LanguageContext";
 import { useAuth } from "../../lib/AuthContext";
 import { formatMoney, formatScore } from "../../lib/format";
 import { asInfluencerCampaigns, getSponsorCampaigns, getSponsorDashboard, scoreHistory } from "../../lib/sponsor";
@@ -19,6 +19,7 @@ const MIN_SKELETON_MS = 700;
 export default function SponsorDashboardPage() {
     const { user } = useAuth();
     const navigate = useNavigate();
+    const { t, apiError } = useI18n();
     const [data, setData] = useState<{ dashboard: SponsorDashboard; campaigns: SponsorCampaign[] } | null>(null);
     const [error, setError] = useState("");
 
@@ -28,7 +29,7 @@ export default function SponsorDashboardPage() {
             const [dashboard, campaigns] = await Promise.all([getSponsorDashboard(), getSponsorCampaigns(), new Promise(r => setTimeout(r, MIN_SKELETON_MS))]);
             setData({ dashboard, campaigns });
         } catch (e) {
-            setError(errorMessage(e));
+            setError(apiError(e));
         }
     }, []);
     useEffect(() => {
@@ -36,22 +37,22 @@ export default function SponsorDashboardPage() {
     }, [load]);
 
     const toCampaigns = () => navigate("/cont/campanii?oferta=noua");
-    const invested = data?.campaigns.filter(c => c.status !== "CANCELLED" && c.status !== "DRAFT").reduce((t, c) => t + c.budget, 0) ?? 0;
+    const invested = data?.campaigns.filter(c => c.status !== "CANCELLED" && c.status !== "DRAFT").reduce((sum, c) => sum + c.budget, 0) ?? 0;
     const history = data ? scoreHistory(data.dashboard, data.campaigns) : [];
-    const average = history.length ? history.reduce((t, h) => t + h.score, 0) / history.length : null;
+    const average = history.length ? history.reduce((sum, h) => sum + h.score, 0) / history.length : null;
     const asRows = data ? asInfluencerCampaigns(data.campaigns) : [];
 
     return (
         <SponsorShell
-            title="Dashboard"
-            subtitle={`Salut, ${user!.organization.name}. Iată cum stau campaniile tale.`}
+            title={t.dash.title}
+            subtitle={t.sponsorDash.greeting(user!.organization.name)}
             actions={
                 <button
                     type="button"
                     onClick={toCampaigns}
                     className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-5 text-sm font-semibold text-midnight transition-opacity hover:opacity-90"
                 >
-                    <span aria-hidden="true" className="text-lg leading-none">+</span> Campanie nouă
+                    <span aria-hidden="true" className="text-lg leading-none">+</span> {t.sponsorDash.newCampaign}
                 </button>
             }
         >
@@ -61,7 +62,7 @@ export default function SponsorDashboardPage() {
                         {error}
                     </p>
                     <button type="button" onClick={() => void load()} className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-midnight">
-                        Încearcă din nou
+                        {t.dash.retry}
                     </button>
                 </Card>
             )}
@@ -72,47 +73,47 @@ export default function SponsorDashboardPage() {
                 <div className="fade-in flex flex-col gap-5">
                     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                         <Card dark className="flex flex-col justify-between gap-6">
-                            <CardLabel dark>Buget investit</CardLabel>
+                            <CardLabel dark>{t.sponsorDash.invested}</CardLabel>
                             <div>
                                 <p className="font-heading text-3xl font-extrabold tracking-tight sm:text-4xl">{formatMoney(invested)}</p>
-                                <p className="mt-1 text-xs text-midnight/70">În campaniile publicate</p>
+                                <p className="mt-1 text-xs text-midnight/70">{t.sponsorDash.investedNote}</p>
                             </div>
                         </Card>
 
                         <Card className="flex flex-col justify-between gap-6">
-                            <CardLabel>Campanii active</CardLabel>
+                            <CardLabel>{t.dash.activeCampaigns}</CardLabel>
                             <div>
                                 <p className="font-heading text-3xl font-extrabold tracking-tight sm:text-4xl">{data.dashboard.activeCampaigns}</p>
                                 <p className="mt-1 text-xs text-paper/50">
-                                    {data.dashboard.draftCampaigns > 0 ? `${data.dashboard.draftCampaigns} în ciornă` : "Nicio ciornă"}
+                                    {data.dashboard.draftCampaigns > 0 ? t.sponsorDash.drafts(data.dashboard.draftCampaigns) : t.sponsorDash.noDrafts}
                                 </p>
                             </div>
                         </Card>
 
                         <Card className="flex flex-col justify-between gap-6">
-                            <CardLabel>Scor mediu</CardLabel>
+                            <CardLabel>{t.sponsorDash.avgScore}</CardLabel>
                             <div>
                                 <p className="font-heading text-3xl font-extrabold tracking-tight sm:text-4xl">
                                     {formatScore(average)}
                                     <span className="text-lg text-paper/40"> / 10</span>
                                 </p>
                                 <p className="mt-1 text-xs text-paper/50">
-                                    Din ultimele rapoarte{data.dashboard.recentReports.some(r => r.source === "MOCK") ? " · date de exemplu" : ""}
+                                    {t.sponsorDash.fromReports}{data.dashboard.recentReports.some(r => r.source === "MOCK") ? t.dash.sampleData : ""}
                                 </p>
                             </div>
                         </Card>
 
                         <Card className="flex flex-col justify-between gap-6">
-                            <CardLabel>Influenceri</CardLabel>
+                            <CardLabel>{t.sponsorDash.influencers}</CardLabel>
                             <div>
                                 <p className="font-heading text-3xl font-extrabold tracking-tight sm:text-4xl">
                                     {data.dashboard.influencerCount}
-                                    <span className="text-lg text-paper/40"> au acceptat</span>
+                                    <span className="text-lg text-paper/40">{t.sponsorDash.accepted}</span>
                                 </p>
                                 <p className="mt-1 text-xs text-paper/50">
                                     {data.dashboard.pendingInvitations > 0
-                                        ? `${data.dashboard.pendingInvitations} ${data.dashboard.pendingInvitations === 1 ? "invitație așteaptă" : "invitații așteaptă"} răspuns`
-                                        : `${data.dashboard.postedVideos} clipuri postate`}
+                                        ? t.sponsorDash.awaiting(data.dashboard.pendingInvitations)
+                                        : t.sponsorDash.postedClips(data.dashboard.postedVideos)}
                                 </p>
                             </div>
                         </Card>

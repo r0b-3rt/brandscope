@@ -4,10 +4,11 @@ import { Link } from "react-router-dom";
 import AuthShell, { SubmitButton, linkClass } from "../components/auth/AuthShell";
 import Field from "../components/auth/Field";
 import FormAlert from "../components/auth/FormAlert";
-import { errorMessage } from "../lib/api";
+import { useI18n } from "../i18n/LanguageContext";
 import { isEmail, requestPasswordReset } from "../lib/auth";
 
 export default function ForgotPasswordPage() {
+    const { t, apiError } = useI18n();
     const [email, setEmail] = useState("");
     const [error, setError] = useState("");
     const [formError, setFormError] = useState("");
@@ -17,36 +18,37 @@ export default function ForgotPasswordPage() {
     const onSubmit = async (e: FormEvent) => {
         e.preventDefault();
         setFormError("");
-        if (!isEmail(email)) return setError("Introdu o adresă de email validă.");
+        if (!isEmail(email)) return setError(t.auth.validEmail);
         setError("");
         setLoading(true);
         try {
             await requestPasswordReset(email.trim());
             setSent(true);
         } catch (err) {
-            setFormError(errorMessage(err));
+            setFormError(apiError(err));
         } finally {
             setLoading(false);
         }
     };
 
     return (
-        <AuthShell other={{ label: "Login", to: "/login" }}>
+        <AuthShell other={{ label: t.auth.loginLink, to: "/login" }}>
             {sent ? (
                 <>
                     <div className="flex flex-col gap-2">
                         <h1 className="font-heading text-4xl font-extrabold leading-none tracking-tighter sm:text-5xl">
-                            Verifică-ți emailul<span className="text-accent">.</span>
+                            {t.forgot.sentTitle}<span className="text-accent">.</span>
                         </h1>
                         <p className="text-base text-paper/60">
-                            Dacă există un cont pentru <span className="text-paper">{email.trim()}</span>, ți-am trimis un link
-                            pentru a-ți alege o parolă nouă. Linkul e valabil o oră.
+                            {t.forgot.sentText(email.trim()).before}
+                            <span className="text-paper">{email.trim()}</span>
+                            {t.forgot.sentText(email.trim()).after}
                         </p>
                     </div>
-                    <p className="text-sm text-paper/50">Nu l-ai primit? Verifică și în Spam sau încearcă din nou peste câteva minute.</p>
+                    <p className="text-sm text-paper/50">{t.forgot.sentHint}</p>
                     <div className="flex flex-col gap-2 border-t border-paper/10 pt-6 text-sm text-paper/60">
                         <Link to="/login" className={linkClass}>
-                            Înapoi la login
+                            {t.forgot.backLogin}
                         </Link>
                     </div>
                 </>
@@ -54,13 +56,13 @@ export default function ForgotPasswordPage() {
                 <>
                     <div className="flex flex-col gap-2">
                         <h1 className="font-heading text-4xl font-extrabold leading-none tracking-tighter sm:text-5xl">
-                            Ai uitat parola<span className="text-accent">?</span>
+                            {t.forgot.title}<span className="text-accent">{t.forgot.mark}</span>
                         </h1>
-                        <p className="text-base text-paper/60">Scrie emailul contului și îți trimitem un link pentru o parolă nouă.</p>
+                        <p className="text-base text-paper/60">{t.forgot.subtitle}</p>
                     </div>
                     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
                         <Field
-                            label="Email"
+                            label={t.auth.email}
                             name="email"
                             type="email"
                             value={email}
@@ -73,13 +75,13 @@ export default function ForgotPasswordPage() {
                             autoFocus
                         />
                         {formError && <FormAlert>{formError}</FormAlert>}
-                        <SubmitButton loading={loading}>Trimite linkul</SubmitButton>
+                        <SubmitButton loading={loading}>{t.forgot.submit}</SubmitButton>
                     </form>
                     <div className="flex flex-col gap-2 border-t border-paper/10 pt-6 text-sm text-paper/60">
                         <p>
-                            Ți-ai amintit?{" "}
+                            {t.forgot.remembered}{" "}
                             <Link to="/login" className={linkClass}>
-                                Înapoi la login
+                                {t.forgot.backLogin}
                             </Link>
                         </p>
                     </div>

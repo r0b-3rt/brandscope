@@ -2,19 +2,21 @@ import { useRef } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { replayOnView } from "../hooks/replayOnView";
+import { useI18n } from "../i18n/LanguageContext";
 import { HERO_SPEED } from "../lib/motion";
 
 gsap.registerPlugin(useGSAP);
 
 // Statistici din ideea produsului (nu sunt cifre inventate de performanță).
 const STATS = [
-    { value: 24, suffix: "H", label: "până la raport" },
-    { value: 4, suffix: "", label: "surse de date" },
-    { value: 3, suffix: "", label: "tipuri de cont" },
+    { value: 24, suffix: "H" },
+    { value: 4, suffix: "" },
+    { value: 3, suffix: "" },
 ];
 
 // La fiecare intrare în hero: liniuța accent apare prima, numărul urcă de la 0, eticheta apare de la stânga la dreapta.
 export default function HeroStats() {
+    const { t } = useI18n();
     const ref = useRef<HTMLDListElement>(null);
 
     useGSAP(
@@ -92,8 +94,8 @@ export default function HeroStats() {
 
     return (
         <dl ref={ref} className="flex gap-8 sm:gap-12">
-            {STATS.map(s => (
-                <div key={s.label} data-stat className="flex flex-col gap-1">
+            {STATS.map((s, i) => (
+                <div key={i} data-stat className="flex flex-col gap-1">
                     <dd className="order-first font-heading text-3xl font-bold leading-none tabular-nums sm:text-5xl">
                         <span data-num>{s.value}</span>
                         {s.suffix && (
@@ -105,7 +107,7 @@ export default function HeroStats() {
                     <dt className="relative pl-2 text-[0.65rem] uppercase leading-tight tracking-widest text-paper/50 sm:text-xs">
                         <span data-bar aria-hidden="true" className="absolute inset-y-0 left-0 w-0.5 origin-top bg-accent" />
                         <span data-label className="block">
-                            {s.label}
+                            {t.hero.stats[i]}
                         </span>
                     </dt>
                 </div>

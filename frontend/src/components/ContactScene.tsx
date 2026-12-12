@@ -3,6 +3,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useRef } from "react";
 import { usePinnedScene } from "../hooks/usePinnedScene";
+import { useI18n } from "../i18n/LanguageContext";
 import EmailMenu from "./EmailMenu";
 import LinesBackdrop from "./LinesBackdrop";
 
@@ -92,6 +93,7 @@ function build(track: HTMLElement) {
 }
 
 export default function ContactScene() {
+    const { t } = useI18n();
     const ref = useRef<HTMLElement>(null);
     usePinnedScene(ref, build);
 
@@ -112,7 +114,7 @@ export default function ContactScene() {
                 {/* titlul mare */}
                 <div data-heading className="absolute inset-0 grid place-items-center">
                     <h2 className="font-heading text-[min(12.5vw,11rem)] font-extrabold leading-none tracking-tighter">
-                        Contact<span className="text-accent">.</span>
+                        {t.contact.heading}<span className="text-accent">{t.contact.mark}</span>
                     </h2>
                 </div>
 
@@ -120,20 +122,18 @@ export default function ContactScene() {
                 <div data-headline className="absolute inset-0 px-3 py-8 sm:px-4 sm:py-20">
                     <div className="mx-auto flex w-full max-w-8xl flex-col gap-10 p-6 sm:p-8 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
                         <p className="font-heading text-[9vw] font-extrabold leading-[0.95] tracking-tighter sm:text-[min(7vw,7.5rem)]">
-                            Ai un
-                            <br />
-                            festival?
-                            <br />
-                            Hai să
-                            <br />
-                            vorbim<span className="text-accent">.</span>
+                            {t.contact.headlineLines.map((l, i) => (
+                                <span key={i}>
+                                    {l}
+                                    {i < 3 ? <br /> : <span className="text-accent">.</span>}
+                                </span>
+                            ))}
                         </p>
 
                         {/* coloana din dreapta: paragraf, buton, email */}
                         <div className="pointer-events-auto flex flex-col items-start gap-5 lg:max-w-md lg:items-end lg:text-right">
                             <p className="text-base text-paper/70 sm:text-lg">
-                                Pentru festivaluri, agenții și branduri care vor să vadă ce a adus, de fapt, o
-                                sponsorizare.
+                                {t.contact.text}
                             </p>
                             <EmailMenu email="brandscope2026@gmail.com" />
                         </div>

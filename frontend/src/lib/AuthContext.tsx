@@ -32,6 +32,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
     }, []);
 
+    // semn în browser că există o sesiune: pagina „/” știe să arate scheletul dashboardului, nu prezentarea, cât verificăm
+    useEffect(() => {
+        if (loading) return;
+        if (user) localStorage.setItem("bs_session", "1");
+        else localStorage.removeItem("bs_session");
+    }, [user, loading]);
+
     const signOut = useCallback(async () => {
         try {
             await logout();

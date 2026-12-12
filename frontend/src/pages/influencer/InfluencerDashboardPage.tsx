@@ -7,7 +7,8 @@ import Card, { CardLabel } from "../../components/dashboard/Card";
 import { MainSkeleton } from "../../components/dashboard/DashboardSkeleton";
 import DeadlineCalendar from "../../components/dashboard/DeadlineCalendar";
 import ScoreChart from "../../components/dashboard/ScoreChart";
-import { errorMessage } from "../../lib/api";
+import { useI18n } from "../../i18n/LanguageContext";
+import LanguageToggle from "../../i18n/LanguageToggle";
 import { useAuth } from "../../lib/AuthContext";
 import { formatDayLong, formatMoney, formatNumber, formatScore } from "../../lib/format";
 import { PLATFORM_LABEL, campaignProgress, getCampaigns, getDashboard } from "../../lib/influencer";
@@ -19,6 +20,7 @@ const MIN_SKELETON_MS = 700;
 export default function InfluencerDashboardPage() {
     const { user, signOut } = useAuth();
     const navigate = useNavigate();
+    const { t, apiError } = useI18n();
     const name = user!.organization.name;
 
     const [data, setData] = useState<{ dashboard: Dashboard; campaigns: Campaign[] } | null>(null);
@@ -32,7 +34,7 @@ export default function InfluencerDashboardPage() {
             const [dashboard, campaigns] = await Promise.all([getDashboard(), getCampaigns(), new Promise(r => setTimeout(r, MIN_SKELETON_MS))]);
             setData({ dashboard, campaigns });
         } catch (e) {
-            setError(errorMessage(e));
+            setError(apiError(e));
         }
     }, []);
     useEffect(() => {
@@ -45,31 +47,32 @@ export default function InfluencerDashboardPage() {
     };
 
     const active = data?.campaigns.filter(c => c.status === "ACTIVE") ?? [];
-    const toDeliver = active.reduce((t, c) => t + campaignProgress(c).remaining, 0);
+    const toDeliver = active.reduce((sum, c) => sum + campaignProgress(c).remaining, 0);
 
     return (
         <div className="min-h-svh font-sans text-paper">
             <div className="mx-auto grid max-w-[96rem] gap-6 p-3 sm:p-5 lg:grid-cols-[4.5rem_1fr]">
                 {/* bara verticală din stânga (pe mobil dispare, iar „Ieși” apare în antet) */}
-                <IconRail name={name} role="Influencer" onSignOut={onSignOut} />
+                <IconRail name={name} role={t.dash.influencerRole} onSignOut={onSignOut} />
 
                 <main className="flex min-w-0 flex-col gap-5">
                     <header className="flex flex-wrap items-center justify-between gap-3">
                         <div>
-                            <h1 className="font-heading text-3xl font-extrabold tracking-tight">Dashboard</h1>
-                            <p className="text-sm text-paper/60">Salut, {name}. Iată cum stai.</p>
+                            <h1 className="font-heading text-3xl font-extrabold tracking-tight">{t.dash.title}</h1>
+                            <p className="text-sm text-paper/60">{t.dash.influencerGreeting(name)}</p>
                         </div>
                         <div className="flex items-center gap-3">
+                            <LanguageToggle className="text-sm" />
                             <span className="hidden rounded-full border border-paper/20 px-4 py-2.5 text-sm font-medium sm:inline">{formatDayLong(new Date())}</span>
                             <button
                                 type="button"
                                 onClick={() => setAdding(true)}
                                 className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-5 text-sm font-semibold text-midnight transition-opacity hover:opacity-90"
                             >
-                                <span aria-hidden="true" className="text-lg leading-none">+</span> Adaugă campanie
+                                <span aria-hidden="true" className="text-lg leading-none">+</span> {t.dash.addCampaign}
                             </button>
                             <button type="button" onClick={onSignOut} className="rounded-full border border-paper/20 px-4 py-2.5 text-sm font-medium lg:hidden">
-                                Ieși
+                                {t.dash.out}
                             </button>
                         </div>
                     </header>
@@ -80,7 +83,7 @@ export default function InfluencerDashboardPage() {
                                 {error}
                             </p>
                             <button type="button" onClick={() => void load()} className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-midnight">
-                                Încearcă din nou
+                                {t.dash.retry}
                             </button>
                         </Card>
                     )}
@@ -92,50 +95,50 @@ export default function InfluencerDashboardPage() {
                             {/* cifrele principale */}
                             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                                 <Card dark className="flex flex-col justify-between gap-6">
-                                    <CardLabel dark>Câștiguri totale</CardLabel>
+                                    <CardLabel dark>{t.dash.totalEarnings}</CardLabel>
                                     <div>
                                         <p className="font-heading text-3xl font-extrabold tracking-tight sm:text-4xl">{formatMoney(data.dashboard.earned)}</p>
-                                        <p className="mt-1 text-xs text-midnight/70">Din campaniile în care ai postat tot ce aveai de livrat</p>
+                                        <p className="mt-1 text-xs text-midnight/70">{t.dash.earningsNote}</p>
                                     </div>
                                 </Card>
 
                                 <Card className="flex flex-col justify-between gap-6">
-                                    <CardLabel>Campanii active</CardLabel>
+                                    <CardLabel>{t.dash.activeCampaigns}</CardLabel>
                                     <div>
                                         <p className="font-heading text-3xl font-extrabold tracking-tight sm:text-4xl">{active.length}</p>
                                         <p className="mt-1 text-xs text-paper/50">
-                                            {toDeliver > 0 ? `${toDeliver} ${toDeliver === 1 ? "clip" : "clipuri"} de livrat` : "Nimic de livrat acum"}
+                                            {toDeliver > 0 ? t.dash.clipsToDeliver(toDeliver) : t.dash.nothingToDeliver}
                                         </p>
                                     </div>
                                 </Card>
 
                                 <Card className="flex flex-col justify-between gap-6">
-                                    <CardLabel>Scor general</CardLabel>
+                                    <CardLabel>{t.dash.overallScore}</CardLabel>
                                     <div>
                                         <p className="font-heading text-3xl font-extrabold tracking-tight sm:text-4xl">
                                             {formatScore(data.dashboard.averageScore)}
                                             <span className="text-lg text-paper/40"> / 10</span>
                                         </p>
                                         <p className="mt-1 text-xs text-paper/50">
-                                            Media rapoartelor tale{data.dashboard.scoreSources.includes("MOCK") ? " · date de exemplu" : ""}
+                                            {t.dash.avgOfReports}{data.dashboard.scoreSources.includes("MOCK") ? t.dash.sampleData : ""}
                                         </p>
                                     </div>
                                 </Card>
 
                                 <Card className="flex flex-col justify-between gap-6">
-                                    <CardLabel>Cel mai bun clip</CardLabel>
+                                    <CardLabel>{t.dash.bestClip}</CardLabel>
                                     {data.dashboard.bestVideo ? (
                                         <div>
                                             <p className="font-heading text-3xl font-extrabold tracking-tight sm:text-4xl">
                                                 {formatNumber(data.dashboard.bestVideo.views)}
-                                                <span className="text-lg text-paper/40"> vizualizări</span>
+                                                <span className="text-lg text-paper/40">{t.dash.views}</span>
                                             </p>
                                             <p className="mt-1 truncate text-xs text-paper/50">
                                                 {PLATFORM_LABEL[data.dashboard.bestVideo.platform]} · {data.dashboard.bestVideo.title}
                                             </p>
                                         </div>
                                     ) : (
-                                        <p className="text-sm text-paper/50">Încă niciun clip măsurat.</p>
+                                        <p className="text-sm text-paper/50">{t.dash.noClipYet}</p>
                                     )}
                                 </Card>
                             </div>

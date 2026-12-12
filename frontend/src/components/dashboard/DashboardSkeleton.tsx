@@ -1,3 +1,4 @@
+import { useI18n } from "../../i18n/LanguageContext";
 // Scheletul dashboard-ului: aceleași chenare, în aceleași locuri, dar goale și pulsând. Apare cât se încarcă datele.
 const block = "animate-pulse rounded-3xl border border-paper/10 bg-paper/[0.04]";
 const bar = "rounded-full bg-paper/10";
@@ -16,8 +17,9 @@ function StatSkeleton() {
 
 // Conținutul principal (fără bara laterală și antet)
 export function MainSkeleton() {
+    const { t } = useI18n();
     return (
-        <div aria-busy="true" aria-label="Se încarcă dashboard-ul" className="flex flex-col gap-5">
+        <div aria-busy="true" aria-label={t.dash.loading} className="flex flex-col gap-5">
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 {[0, 1, 2, 3].map(i => (
                     <StatSkeleton key={i} />
