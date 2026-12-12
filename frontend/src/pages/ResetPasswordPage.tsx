@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import AuthShell, { SubmitButton, linkClass } from "../components/auth/AuthShell";
 import Field from "../components/auth/Field";
+import PasswordRules, { passwordOk } from "../components/auth/PasswordRules";
 import FormAlert from "../components/auth/FormAlert";
 import { ApiError, fieldErrors } from "../lib/api";
 import { useI18n } from "../i18n/LanguageContext";
@@ -43,6 +44,7 @@ export default function ResetPasswordPage() {
         e.preventDefault();
         setFormError("");
         if (password.length < PASSWORD_MIN) return setError(t.auth.passwordMin(PASSWORD_MIN));
+        if (!passwordOk(password)) return setError(t.auth.rulesNote);
         setError("");
         setLoading(true);
         try {
@@ -93,10 +95,10 @@ export default function ResetPasswordPage() {
                                 setError("");
                             }}
                             error={error}
-                            hint={t.auth.passwordHint(PASSWORD_MIN)}
                             autoComplete="new-password"
                             autoFocus
                         />
+                        <PasswordRules password={password} highlight={!!error} />
                         {formError && <FormAlert>{formError}</FormAlert>}
                         <SubmitButton loading={loading}>{t.reset.save}</SubmitButton>
                     </form>
