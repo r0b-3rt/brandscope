@@ -1,3 +1,6 @@
+import { useLayoutEffect, useRef } from "react";
+import gsap from "gsap";
+import { INTRO_REVEAL_EVENT, finishIntro, introPending } from "../lib/intro";
 import HeroActions from "./HeroActions";
 import HeroCopy from "./HeroCopy";
 import HeroNav from "./HeroNav";
@@ -7,9 +10,24 @@ import HeroStats from "./HeroStats";
 const VIDEO = "/videos/hero-2-loop.mp4";
 
 export default function Hero() {
+    const video = useRef<HTMLVideoElement>(null);
+    const hidden = useRef(introPending()); // citit o singură dată: intro-ul rulează doar la prima afișare
+
+    // la intro: videoul stă ascuns, apoi apare în fade up când ecranul negru se retrage; după el pornesc animațiile din hero
+    useLayoutEffect(() => {
+        const v = video.current;
+        if (!v || !hidden.current) return;
+        gsap.set(v, { opacity: 0, y: 48 });
+        const onReveal = () => gsap.to(v, { opacity: 0.5, y: 0, duration: 0.9, ease: "power2.out", onComplete: finishIntro });
+        window.addEventListener(INTRO_REVEAL_EVENT, onReveal, { once: true });
+        return () => window.removeEventListener(INTRO_REVEAL_EVENT, onReveal);
+    }, []);
+
     return (
         <section className="relative flex min-h-svh bg-midnight flex-col overflow-hidden px-3 py-8 sm:px-4 sm:py-20">
             <video
+                ref={video}
+                style={hidden.current ? { opacity: 0 } : undefined}
                 className="absolute inset-0 size-full object-cover opacity-50"
                 src={VIDEO}
                 autoPlay

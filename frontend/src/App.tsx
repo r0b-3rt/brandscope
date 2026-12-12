@@ -12,6 +12,7 @@ import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import VerifyEmailPage from './pages/VerifyEmailPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
 import AccountPage from './pages/AccountPage'
+import Intro from './components/Intro'
 import FullDashboardSkeleton from './components/dashboard/DashboardSkeleton'
 import { useAuth } from './lib/AuthContext'
 import { AuthProvider } from './lib/AuthContext'
@@ -25,6 +26,7 @@ function Home() {
   if (loading && localStorage.getItem('bs_session')) return <FullDashboardSkeleton />
   return (
     <>
+      <Intro />
       <WhatWeDo hero={<Hero />} />
       <HowItWorks />
       <ContactScene />
