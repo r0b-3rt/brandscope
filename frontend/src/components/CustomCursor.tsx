@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import gsap from "gsap";
 
 // Elementele pe care cursorul „se aprinde” (devine romb mai mare)
-const INTERACTIVE = 'a, button, [role="button"], [role="tab"], summary, label, select, .cursor-pointer';
+const INTERACTIVE = 'a, button, [role="button"], [role="tab"], summary, label, select, .cursor-pointer, [data-fan]';
 // Câmpurile de text păstrează cursorul nativ (se vede caretul și poți selecta textul)
 const TEXT_FIELD = 'input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]), textarea';
 
