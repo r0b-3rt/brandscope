@@ -12,6 +12,7 @@ import type { ReportFacts } from "./reports.types.js";
 type ReportRecord = Report & { _id: Types.ObjectId };
 
 /** Cifrele principale ale unui raport gata, pentru liste (fără să încarce tot raportul). */
+const SUMMARY_FIELDS = "campaignId submissionId milestone status score scheduledFor createdAt error";
 const HIGHLIGHT_FIELDS = "data.metrics.views data.engagementRate data.ads.label data.source data.asOf";
 type Highlights = { metrics?: { views?: number | null }; engagementRate?: number | null; ads?: { label?: string | null }; source?: string | null; asOf?: Date };
 
@@ -42,7 +43,7 @@ export async function listCreatorReports(creatorId: string, campaignId: string) 
   }
   const own = await SubmissionModel.distinct("_id", { campaignId, creatorId });
   const reports = await ReportModel.find({ type: "CAMPAIGN", campaignId, submissionId: { $in: own } })
-    .select(`campaignId submissionId milestone status score scheduledFor createdAt error ${HIGHLIGHT_FIELDS}`)
+    .select(`${SUMMARY_FIELDS} ${HIGHLIGHT_FIELDS}`)
     .sort({ createdAt: -1, _id: -1 }).limit(100).lean();
   return reports.map(reportSummary);
 }
@@ -51,8 +52,7 @@ export async function listReports(brandId: string, campaignId: string, paginatio
   if (!await CampaignModel.exists({ _id: campaignId, brandId })) throw notFound("Campania nu există.");
   const filter = { type: "CAMPAIGN", brandId, campaignId };
   const [results, total] = await Promise.all([
-    ReportModel.find(filter).select(`-data ${HIGHLIGHT_FIELDS}`.replace("-data ", "")).select("-data.brief -data.history -data.narrative -data.snapshot")
-      .sort({ createdAt: -1, _id: -1 })
+    ReportModel.find(filter).select(`${SUMMARY_FIELDS} ${HIGHLIGHT_FIELDS}`).sort({ createdAt: -1, _id: -1 })
       .skip(toSkip(pagination)).limit(pagination.limit).lean(),
     ReportModel.countDocuments(filter),
   ]);

@@ -53,4 +53,5 @@ influencerCampaignRouter.get("/form", controller.form);
 influencerCampaignRouter.get("/", list, controller.list);
 influencerCampaignRouter.get("/:id", id, controller.detail);
 influencerCampaignRouter.post("/:id/accept", id, controller.acceptInvitation);
+influencerCampaignRouter.get("/:id/reports", id, controller.creatorReports);
 influencerCampaignRouter.post("/:id/decline", withBody(respondInvitationSchema), controller.declineInvitation);

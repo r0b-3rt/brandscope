@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import type { ReactNode } from "react";
 import ContractModal from "../../components/contract/ContractModal";
 import { contractNumber } from "../../components/contract/ContractView";
@@ -138,17 +139,24 @@ function CampaignCard({ c, onOpen }: { c: CampaignDetail; onOpen: () => void }) 
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-paper/10 pt-4">
                 <p className="text-xs text-paper/40">{c.publishedAt ? `Contract ${contractNumber(c.id)}` : ""}</p>
-                <button
-                    type="button"
-                    onClick={onOpen}
-                    className={
-                        group === "invitations"
-                            ? "h-10 rounded-full bg-accent px-5 text-sm font-semibold text-midnight transition-opacity hover:opacity-90"
-                            : "h-10 rounded-full border border-paper/20 px-5 text-sm font-medium transition-colors hover:border-accent"
-                    }
-                >
-                    {group === "invitations" ? "Citește și semnează contractul" : "Vezi contractul"}
-                </button>
+                <div className="flex flex-wrap gap-2">
+                    <button
+                        type="button"
+                        onClick={onOpen}
+                        className={
+                            group === "invitations"
+                                ? "h-10 rounded-full bg-accent px-5 text-sm font-semibold text-midnight transition-opacity hover:opacity-90"
+                                : "h-10 rounded-full border border-paper/20 px-5 text-sm font-medium transition-colors hover:border-accent"
+                        }
+                    >
+                        {group === "invitations" ? "Citește și semnează contractul" : "Vezi contractul"}
+                    </button>
+                    {d.status === "ACCEPTED" && (
+                        <Link to={`/cont/campanii/${c.id}`} className="inline-flex h-10 items-center rounded-full bg-accent px-5 text-sm font-semibold text-midnight transition-opacity hover:opacity-90">
+                            {group === "working" ? "Urcă clipurile →" : "Deschide campania →"}
+                        </Link>
+                    )}
+                </div>
             </div>
         </Card>
     );

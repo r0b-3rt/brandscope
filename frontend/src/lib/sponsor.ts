@@ -20,7 +20,7 @@ export interface SponsorDashboard {
 
 export interface SponsorDeliverable {
     creatorId: string;
-    slots: { platform: Platform; count: number; notStartedCount: number; videos: { id: string; status: string; state: string }[] }[];
+    slots: { platform: Platform; count: number; notStartedCount: number; videos: { id: string; slotNumber: number; version: number; status: string; state: string }[] }[];
     deadline: string;
     fee: number;
     expectedViews: number;
