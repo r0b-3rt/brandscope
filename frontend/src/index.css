@@ -127,3 +127,11 @@
 @keyframes fade-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 .fade-in { animation: fade-in 0.5s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .fade-in { animation: none; } }
+
+/* Cursor personalizat (doar pe dispozitive cu mouse): cel nativ se ascunde, dar rămâne în câmpurile de text */
+@media (hover: hover) and (pointer: fine) {
+  html.has-custom-cursor,
+  html.has-custom-cursor * { cursor: none !important; }
+  html.has-custom-cursor :is(input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]), textarea),
+  html.has-custom-cursor :is(input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]), textarea) * { cursor: text !important; }
+}
