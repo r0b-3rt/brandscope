@@ -33,3 +33,8 @@ export const updateFestivalAccountSchema = z
   .refine((v) => Object.keys(v).length > 0, "Trimite cel puțin un câmp.");
 
 export const updateMemberSchema = z.object({ canViewStats: z.boolean() }).strict();
+
+export const addMemberSchema = z.object({
+  email: z.email("Emailul nu e valid.").trim().toLowerCase().max(254),
+  canViewStats: z.boolean().default(true),
+}).strict();

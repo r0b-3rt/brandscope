@@ -49,6 +49,10 @@ authRouter.post(
 );
 authRouter.post("/reset-password/check", tokenLimiter, validate({ body: tokenSchema }), controller.checkResetToken);
 authRouter.post("/reset-password", tokenLimiter, validate({ body: resetPasswordSchema }), controller.resetPassword);
+// Activarea conturilor create de BrandScope (festival, admin)
+authRouter.post("/activate/check", tokenLimiter, validate({ body: tokenSchema }), controller.checkActivationToken);
+authRouter.post("/activate", tokenLimiter, validate({ body: resetPasswordSchema }), controller.activateAccount);
+
 authRouter.post(
   "/change-password",
   authenticate,

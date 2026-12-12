@@ -16,13 +16,11 @@ import {
   sendPasswordChangedEmail,
   sendPasswordResetEmail,
   sendVerificationEmail,
+  sendAccountActivationEmail,
 } from "../../src/integrations/email/mailer.js";
 import { ContactMessageModel, EmailTokenModel, UserModel } from "../../src/models/index.js";
 import { maskEmail } from "../../src/modules/auth/auth.service.js";
-import {
-  addFestivalMember,
-  createFestivalAccount,
-} from "../../src/modules/organizations/festivalAccounts.service.js";
+import { createAdmin } from "../../src/modules/organizations/festivalAccounts.service.js";
 import { connectTestDb, dropTestDb, mongoAvailable } from "../helpers/mongo.js";
 
 vi.mock("../../src/integrations/email/mailer.js", () => ({
@@ -32,6 +30,7 @@ vi.mock("../../src/integrations/email/mailer.js", () => ({
   sendPasswordResetEmail: vi.fn(async () => undefined),
   sendPasswordChangedEmail: vi.fn(async () => undefined),
   sendAccountExistsEmail: vi.fn(async () => undefined),
+  sendAccountActivationEmail: vi.fn(async () => undefined),
 }));
 
 const available = await mongoAvailable();
@@ -348,22 +347,63 @@ describe.runIf(available)("auth", () => {
   });
 
   describe("festival și permisiuni", () => {
-    it("festival: cont din linia de comandă, login cu cod, coleg fără statistici", async () => {
-      const owner = await createFestivalAccount("Org@BeachPlease.ro", "Beach, Please!");
-      expect(owner.accessCode).toMatch(/^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/);
-      const stored = await UserModel.findOne({ email: "org@beachplease.ro" }).select("+passwordHash");
-      expect(stored?.passwordHash).not.toContain(owner.accessCode);
+    /** Activează un cont creat de BrandScope din linkul primit și întoarce cookie-ul sesiunii. */
+    async function activate(link: string | undefined, password: string) {
+      const res = await request(app).post("/api/auth/activate").send({ token: tokenFrom(link), password });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      return sessionCookie(res);
+    }
 
-      const res = await login("org@beachplease.ro", owner.accessCode);
-      expect(res.status).toBe(200);
-      expect(res.body.data).toMatchObject({ organization: { type: "FESTIVAL" }, role: "OWNER" });
+    it("admin BrandScope creează festivalul; adminul festivalului își activează contul și își adaugă colegii", async () => {
+      // adminul BrandScope: doar din linia de comandă
+      const admin = await createAdmin("Ops@BrandScope.ro", true);
+      // până la activare contul nu poate intra (nu are parolă cunoscută)
+      expect((await login("ops@brandscope.ro", "orice-parola-123")).status).toBe(401);
+      const check = await request(app).post("/api/auth/activate/check").send({ token: tokenFrom(admin.activationLink) });
+      expect(check.body.data).toEqual({ email: "op*@brandscope.ro", organization: "BrandScope" });
+      // aceleași reguli de parolă ca la înscriere
+      expect((await request(app).post("/api/auth/activate").send({ token: tokenFrom(admin.activationLink), password: "scurta" })).status).toBe(400);
+      const adminCookie = await activate(admin.activationLink, "panou-admin-sigur-1");
+      expect((await me(adminCookie)).body.data).toMatchObject({ organization: { type: "ADMIN", name: "BrandScope" } });
+      // linkul merge o singură dată
+      expect((await request(app).post("/api/auth/activate").send({ token: tokenFrom(admin.activationLink), password: "alta-parola-buna-2" })).status).toBe(400);
 
-      const member = await addFestivalMember("coleg@beachplease.ro", undefined, false);
-      expect(member.organizationId).toBe(owner.organizationId);
-      const memberLogin = await login("coleg@beachplease.ro", member.accessCode);
-      expect(memberLogin.body.data).toMatchObject({ role: "MEMBER", canViewStats: false });
+      // festivalul nou, cu adminul lui
+      const created = await request(app).post("/api/admin/festivals").set("Cookie", adminCookie).send({
+        name: "Beach, Please!", adminEmail: "Org@BeachPlease.ro", startsAt: "2027-07-08T00:00:00Z", endsAt: "2027-07-12T00:00:00Z",
+      });
+      expect(created.status, JSON.stringify(created.body)).toBe(201);
+      expect(created.body.data).toMatchObject({ email: "org@beachplease.ro", organizationName: "Beach, Please!", role: "OWNER" });
+      expect(vi.mocked(sendAccountActivationEmail).mock.calls.at(-1)?.[0]).toBe("org@beachplease.ro");
+      const festivalId = created.body.data.organizationId;
+      expect((await request(app).post("/api/admin/festivals").set("Cookie", adminCookie)
+        .send({ name: "Altul", adminEmail: "org@beachplease.ro" })).status).toBe(409);
+      expect((await request(app).get("/api/admin/festivals").set("Cookie", adminCookie)).body.data[0])
+        .toMatchObject({ id: festivalId, name: "Beach, Please!", members: [{ email: "org@beachplease.ro", role: "OWNER", activated: false }] });
 
-      await expect(createFestivalAccount("org@beachplease.ro", "Altul")).rejects.toThrow(/Există deja/);
+      // link nou de activare; cel vechi nu mai merge
+      const resent = await request(app).post(`/api/admin/festivals/${festivalId}/resend-activation`).set("Cookie", adminCookie);
+      expect((await request(app).post("/api/auth/activate").send({ token: tokenFrom(created.body.data.activationLink), password: "festival-beach-2027" })).status).toBe(400);
+      const ownerCookie = await activate(resent.body.data.activationLink, "festival-beach-2027");
+      expect((await me(ownerCookie)).body.data).toMatchObject({ organization: { type: "FESTIVAL" }, role: "OWNER", canViewStats: true });
+      expect((await login("org@beachplease.ro", "festival-beach-2027")).status).toBe(200);
+      expect((await request(app).post(`/api/admin/festivals/${festivalId}/resend-activation`).set("Cookie", adminCookie)).status).toBe(409);
+
+      // adminul festivalului își adaugă singur un coleg fără statistici
+      const member = await request(app).post("/api/festival/members").set("Cookie", ownerCookie)
+        .send({ email: "coleg@beachplease.ro", canViewStats: false });
+      expect(member.status, JSON.stringify(member.body)).toBe(201);
+      const memberCookie = await activate(member.body.data.activationLink, "statistici-ascunse-9");
+      expect((await me(memberCookie)).body.data).toMatchObject({ role: "MEMBER", canViewStats: false });
+      // colegul nu poate adăuga alți colegi
+      expect((await request(app).post("/api/festival/members").set("Cookie", memberCookie).send({ email: "x@beachplease.ro" })).status).toBe(403);
+
+      // doar adminii BrandScope creează festivaluri; nimeni nu își face singur cont de festival sau de admin
+      expect((await request(app).get("/api/admin/festivals").set("Cookie", ownerCookie)).status).toBe(403);
+      expect((await request(app).get("/api/admin/festivals")).status).toBe(401);
+      for (const type of ["FESTIVAL", "ADMIN"]) {
+        expect((await request(app).post("/api/auth/signup").send({ ...sponsor, email: "nou@x.ro", type })).status).toBe(400);
+      }
     });
 
     it("authorize / requireOwner / requireStats: 403 pe tip sau rol greșit", async () => {
@@ -379,8 +419,10 @@ describe.runIf(available)("auth", () => {
       expect((await request(guarded).get("/brand").set("Cookie", brandCookie)).status).toBe(200);
       expect((await request(guarded).get("/festival").set("Cookie", brandCookie)).status).toBe(403);
 
-      const member = await addFestivalMember("coleg2@beachplease.ro", "Beach, Please!", false);
-      const memberCookie = sessionCookie(await login("coleg2@beachplease.ro", member.accessCode));
+      const ownerCookie = sessionCookie(await login("org@beachplease.ro", "festival-beach-2027"));
+      const member = (await request(app).post("/api/festival/members").set("Cookie", ownerCookie)
+        .send({ email: "coleg2@beachplease.ro", canViewStats: false })).body.data;
+      const memberCookie = await activate(member.activationLink, "al-doilea-membru-5");
       expect((await request(guarded).get("/festival").set("Cookie", memberCookie)).status).toBe(200);
       expect((await request(guarded).get("/owner").set("Cookie", memberCookie)).status).toBe(403);
       expect((await request(guarded).get("/stats").set("Cookie", memberCookie)).status).toBe(403);

@@ -1,5 +1,9 @@
 /** Valori comune folosite în mai multe colecții. */
-export const ORGANIZATION_TYPES = ["FESTIVAL", "BRAND", "CREATOR"] as const;
+/**
+ * ADMIN = echipa BrandScope. Nu se poate crea prin sign-up (doar din linia de comandă sau de alt admin);
+ * adminii creează conturile de festival.
+ */
+export const ORGANIZATION_TYPES = ["FESTIVAL", "BRAND", "CREATOR", "ADMIN"] as const;
 export type OrganizationType = (typeof ORGANIZATION_TYPES)[number];
 
 export const MEMBERSHIP_ROLES = ["OWNER", "MEMBER"] as const;

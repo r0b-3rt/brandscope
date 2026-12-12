@@ -10,8 +10,9 @@ import {
   assertOwnStand, describeFestivalReport, festivalAccount, festivalDashboard, festivalInfluencers, festivalMembers,
   festivalSponsors, getFestivalReport, updateFestivalAccount, updateFestivalMember,
 } from "./festival.service.js";
-import { idParamsSchema, standParamsSchema, trafficQuerySchema, updateFestivalAccountSchema, updateMemberSchema } from "./festival.schema.js";
+import { addMemberSchema, idParamsSchema, standParamsSchema, trafficQuerySchema, updateFestivalAccountSchema, updateMemberSchema } from "./festival.schema.js";
 import { createStandReport } from "./standReport.service.js";
+import { addFestivalMember } from "../organizations/festivalAccounts.service.js";
 
 export const festivalRouter = Router();
 const org = (req: Parameters<typeof getAuth>[0]) => getAuth(req).organizationId;
@@ -25,6 +26,10 @@ festivalRouter.patch("/account", requireOwner, validate({ body: updateFestivalAc
   sendData(res, await updateFestivalAccount(org(req), req.body));
 });
 festivalRouter.get("/members", async (req, res) => sendData(res, await festivalMembers(org(req))));
+// Adminul festivalului (OWNER) își adaugă colegii; fiecare primește pe email linkul de activare.
+festivalRouter.post("/members", requireOwner, validate({ body: addMemberSchema }), async (req, res) => {
+  sendData(res, await addFestivalMember(org(req), req.body), 201);
+});
 festivalRouter.patch("/members/:id", requireOwner, validate({ params: idParamsSchema, body: updateMemberSchema }), async (req, res) => {
   sendData(res, await updateFestivalMember(org(req), res.locals.params.id, req.body.canViewStats));
 });

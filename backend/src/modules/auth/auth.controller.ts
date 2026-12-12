@@ -92,3 +92,14 @@ export async function changePassword(req: Request, res: Response) {
   setSessionCookie(res, session);
   res.json({ data: me });
 }
+
+// Conturi create de BrandScope (festival, admin): prima parolă, din linkul de activare
+export async function checkActivationToken(req: Request, res: Response) {
+  res.json({ data: await authService.checkActivationToken(req.body.token) });
+}
+
+export async function activateAccount(req: Request, res: Response) {
+  const { session, me } = await authService.activateAccount(req.body);
+  setSessionCookie(res, session);
+  res.json({ data: me });
+}

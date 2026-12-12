@@ -1,7 +1,8 @@
 import { type HydratedDocument, type InferSchemaType, Schema, model } from "mongoose";
 
 /** Pentru ce e linkul din email. Fiecare are durata lui (vezi auth.service.ts). */
-export const EMAIL_TOKEN_PURPOSES = ["VERIFY_EMAIL", "RESET_PASSWORD"] as const;
+/** ACTIVATE_ACCOUNT = cont creat de BrandScope (festival, admin): utilizatorul își alege singur parola. */
+export const EMAIL_TOKEN_PURPOSES = ["VERIFY_EMAIL", "RESET_PASSWORD", "ACTIVATE_ACCOUNT"] as const;
 export type EmailTokenPurpose = (typeof EMAIL_TOKEN_PURPOSES)[number];
 
 /** Link trimis pe email: o singură folosire (se șterge la folosire). Doar hash-ul se salvează. */

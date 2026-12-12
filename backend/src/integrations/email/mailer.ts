@@ -199,3 +199,25 @@ export function sendCampaignUpdateEmail(to: string, mail: CampaignUpdateMail): P
     devLink: mail.link,
   });
 }
+
+export interface AccountActivationMail {
+  organization: string;
+  /** Ce fel de cont, ex. „festival”, „coleg la festival”, „admin BrandScope”. */
+  kind: string;
+  link: string;
+  days: number;
+}
+
+/** Cont creat de echipa BrandScope (festival, admin): link pentru prima parolă. */
+export function sendAccountActivationEmail(to: string, mail: AccountActivationMail): Promise<void> {
+  return send({
+    to,
+    subject: `Activează contul BrandScope pentru ${mail.organization}`,
+    template: "account-activation",
+    vars: { organization: mail.organization, kind: mail.kind, link: mail.link, days: String(mail.days) },
+    text:
+      `Echipa BrandScope a creat contul ${mail.organization} (${mail.kind}) pentru adresa ta. ` +
+      `Alege-ți parola aici: ${mail.link} (valabil ${mail.days} zile, o singură dată).`,
+    devLink: mail.link,
+  });
+}

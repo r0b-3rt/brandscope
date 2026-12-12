@@ -15,6 +15,7 @@
     "test:watch": "vitest",
     "db:indexes": "tsx scripts/sync-indexes.ts",
     "create-festival": "tsx scripts/create-festival-account.ts",
+    "create-admin": "tsx scripts/create-admin.ts",
     "seed": "tsx scripts/seed.ts",
     "simulate": "tsx scripts/simulate-traffic.ts",
     "demo:videos": "tsx scripts/prepare-demo-videos.ts"

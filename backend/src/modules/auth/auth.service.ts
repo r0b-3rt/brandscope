@@ -24,10 +24,12 @@ import { RevokedSessionModel } from "./revokedSessions.model.js";
 
 export const VERIFY_TTL_MINUTES = 24 * 60;
 export const RESET_TTL_MINUTES = 60;
+export const ACTIVATION_TTL_DAYS = 7;
 
 const TTL_MINUTES: Record<EmailTokenPurpose, number> = {
   VERIFY_EMAIL: VERIFY_TTL_MINUTES,
   RESET_PASSWORD: RESET_TTL_MINUTES,
+  ACTIVATE_ACCOUNT: ACTIVATION_TTL_DAYS * 24 * 60,
 };
 
 const link = (path: string, token?: string) =>
@@ -288,6 +290,37 @@ async function setPassword(userId: string, passwordHash: string, opts: { verifyE
     },
   );
   logger.info({ userId }, "Parolă schimbată; sesiunile vechi au fost închise");
+}
+
+// ---------- Conturi create de BrandScope (festival, admin) ----------
+
+/**
+ * Link nou de activare (cele vechi nu mai merg). Întoarce linkul în clar: îl trimite emailul,
+ * iar scriptul din linia de comandă îl poate afișa celui care a creat contul.
+ */
+export async function issueActivationLink(userId: string): Promise<string> {
+  return link("/activate", await issueEmailToken(userId, "ACTIVATE_ACCOUNT"));
+}
+
+/** Pentru pagina de activare: emailul (mascat) și organizația, dacă linkul e încă bun. */
+export async function checkActivationToken(token: string): Promise<{ email: string; organization: string }> {
+  const record = await findEmailToken(token, "ACTIVATE_ACCOUNT");
+  const user = record ? await UserModel.findById(record.userId).select("email").lean() : null;
+  if (!user) throw invalidToken("Linkul de activare a expirat sau a fost deja folosit. Cere echipei BrandScope unul nou.");
+  return { email: maskEmail(user.email), organization: await organizationName(String(user._id)) };
+}
+
+/** Prima parolă a unui cont creat de BrandScope. Confirmă emailul și intră direct în cont. */
+export async function activateAccount({ token, password }: ResetPasswordInput): Promise<SessionResult> {
+  const invalid = () => invalidToken("Linkul de activare a expirat sau a fost deja folosit. Cere echipei BrandScope unul nou.");
+  const record = await findEmailToken(token, "ACTIVATE_ACCOUNT");
+  const user = record ? await UserModel.findById(record.userId).select("email").lean() : null;
+  if (!record || !user) throw invalid();
+  await assertPasswordAllowed(password, user.email);
+  const passwordHash = await hashSecret(password);
+  if (!(await consumeEmailToken(token, "ACTIVATE_ACCOUNT"))) throw invalid();
+  await setPassword(String(user._id), passwordHash, { verifyEmail: true });
+  return startSession(String(user._id));
 }
 
 /** „marketing@cartofiseria.ro” → „ma*******@cartofiseria.ro”. */
