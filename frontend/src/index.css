@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Chela+One&family=Exile&family=Montserrat:ital,wght@0,100..900;1,100..900&family=Syne:wght@400..800&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Chela+One&family=Exile&family=Montserrat:ital,wght@0,100..900;1,100..900&family=Syne:wght@400..800&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap");
 
 @import "tailwindcss";
 
@@ -16,6 +16,7 @@
     --font-sans: "Montserrat", ui-sans-serif, system-ui, sans-serif;
     --font-heading: "Syne", "Montserrat", sans-serif;
     --font-accent: "Exile", "Syne", sans-serif;
+    --font-contract: "Libre Baskerville", Georgia, "Times New Roman", serif; /* documentele (contractul de campanie) */
 }
 
 @layer base {
