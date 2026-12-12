@@ -73,11 +73,16 @@ Influencer uploads clip ──► AI checks it against the brief ──► sends
 brandscope/
 ├── frontend/            React app (landing page, auth, dashboards, campaign workspace)
 │   └── src/
-│       ├── components/  UI: landing scenes, dashboard, sponsor, workspace, contract
-│       ├── pages/       Route pages (auth, influencer, sponsor)
-│       ├── hooks/       Pinned-scene and replay-on-view scroll helpers
-│       ├── i18n/        RO/EN dictionaries, language provider and toggle
-│       └── lib/         API client, auth context, formatting, motion helpers
+│       ├── app/             App routes and the signed-in page switch
+│       ├── features/        One folder per section
+│       │   ├── landing/     intro, hero, what-we-do, how-it-works, contact
+│       │   ├── auth/        Sign up, login, password reset, session
+│       │   ├── dashboard/   Widgets shared by the dashboards (table, calendar, chart)
+│       │   ├── influencer/  Influencer pages and API
+│       │   ├── sponsor/     Brand pages and API
+│       │   └── campaigns/   Campaign workspace, reports, collaboration, contract
+│       ├── shared/          components, layout, lib, i18n (RO/EN)
+│       └── styles/          Global CSS (Tailwind)
 ├── backend/             Express API
 │   ├── src/
 │   │   ├── modules/     One folder per domain: auth, campaigns, submissions, reports,
