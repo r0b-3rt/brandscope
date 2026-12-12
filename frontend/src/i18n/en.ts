@@ -17,10 +17,10 @@ export const en: Dict = {
     hero: {
         stats: ["until your report", "data sources", "account types"],
         tagline:
-            "Proof that the sponsorship worked. We automatically find every appearance of the brand in clips, link it to the data from the booth and deliver each sponsor's report within 24 hours.",
+            "Proof that the sponsorship worked. We automatically find every appearance of the brand in clips, link it to the data from the booth and deliver each brand's report within 24 hours.",
         start: "Want to get started? Pick your account type. We create festival accounts ourselves.",
         influencerAccount: "Influencer account",
-        sponsorAccount: "Sponsor account",
+        sponsorAccount: "Brand account",
     },
 
     whatWeDo: {
@@ -30,19 +30,19 @@ export const en: Dict = {
         steps: [
             { eyebrow: "Step one", title: "We detect the brand in every clip.", text: "The AI finds the logo, product, mention and sentiment in the clips posted by the audience and by creators." },
             { eyebrow: "Step two", title: "We link clips to real data.", text: "We put booth traffic, cashless payments and sales from PDFs side by side, so you see what each appearance brought." },
-            { eyebrow: "Step three", title: "We deliver the report in 24 hours.", text: "Every sponsor gets a report with evidence, interactive and downloadable as a PDF, plus the renewal offer." },
+            { eyebrow: "Step three", title: "We deliver the report in 24 hours.", text: "Every brand gets a report with evidence, interactive and downloadable as a PDF, plus the renewal offer." },
         ],
     },
 
     how: {
         titleLines: ["How it", "works"],
         mark: "?",
-        intro: "Three account types, one loop: the festival and the influencers bring the data, the AI links it, and the sponsor gets the report with proof.",
+        intro: "Three account types, one loop: the festival and the influencers bring the data, the AI links it, and the brand gets the report with proof.",
         boxes: [
-            { title: "The festival brings the booth data", text: "The BrandScope team creates the account. The festival follows traffic in real time and uploads the sponsors' sales." },
+            { title: "The festival brings the booth data", text: "The BrandScope team creates the account. The festival follows traffic in real time and uploads the brands' sales." },
             { title: "The influencer brings the clips", text: "They connect TikTok, Instagram and YouTube and follow the campaign requirements." },
             { title: "The AI connects everything", text: "It finds the brand in the clips and puts it next to the booth traffic and sales." },
-            { title: "The sponsor gets the proof", text: "An interactive report, downloadable as a PDF, within 24 hours, with the renewal offer ready to send." },
+            { title: "The brand gets the proof", text: "An interactive report, downloadable as a PDF, within 24 hours, with the renewal offer ready to send." },
         ],
     },
 
@@ -103,7 +103,7 @@ export const en: Dict = {
         title: "Create account",
         roles: {
             influencer: { label: "Influencer", hint: "See your campaigns, what you have to do and how each clip performed.", nameLabel: "Creator name", nameHint: "The name you use on your platforms." },
-            sponsor: { label: "Sponsor", hint: "Follow your campaigns, get reports and search for influencers.", nameLabel: "Brand name", nameHint: "The name of the brand you sponsor." },
+            sponsor: { label: "Brand", hint: "Follow your campaigns, get reports and search for influencers.", nameLabel: "Brand name", nameHint: "The name of the brand you sponsor." },
         },
         accountType: "Account type",
         nameMin: "The name must be at least 2 characters long.",
@@ -153,7 +153,7 @@ export const en: Dict = {
     },
 
     account: {
-        orgLabels: { CREATOR: "Influencer account", BRAND: "Sponsor account", FESTIVAL: "Festival account" },
+        orgLabels: { CREATOR: "Influencer account", BRAND: "Brand account", FESTIVAL: "Festival account" },
         greeting: "Hi",
         signedIn: "You're signed in. Your account page is coming soon.",
         rows: { type: "Account type", name: "Name", email: "Email" },
@@ -216,7 +216,7 @@ export const en: Dict = {
         title: "My campaigns",
         total: (n: number) => `${n} in total`,
         add: "Add campaign",
-        empty: "You don't have any campaign yet. A sponsor assigns one to you and it shows up here.",
+        empty: "You don't have any campaign yet. A brand assigns one to you and it shows up here.",
         campaign: "Campaign",
         brand: "Brand",
         deadline: "Deadline",
@@ -230,10 +230,10 @@ export const en: Dict = {
     addModal: {
         title: "Add a campaign",
         close: "Close",
-        text: "Campaigns are created by sponsors, and they assign them to you. To get one, give the sponsor your account email. As soon as they add you, the campaign shows up in your dashboard.",
+        text: "Campaigns are created by brands, and they assign them to you. To get one, give the brand your account email. As soon as they add you, the campaign shows up in your dashboard.",
         copy: "Copy",
         copied: "Copied",
-        unknown: "Don't know a sponsor?",
+        unknown: "Don't know a brand?",
         writeUs: "Write to us",
         teamHelps: " and the team will help.",
     },

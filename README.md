@@ -2,7 +2,7 @@
 
 **Proof that the sponsorship worked.**
 
-BrandScope is an AI platform for festivals and the agencies that sell sponsorships. It finds every appearance of a sponsor's brand in influencer clips, ties it to real data from the festival booth (foot traffic, sales, tracked links) and delivers a report with evidence to each sponsor within 24 hours.
+BrandScope is an AI platform for festivals and the agencies that sell sponsorships. It finds every appearance of a brand in influencer clips, ties it to real data from the festival booth (foot traffic, sales, tracked links) and delivers a report with evidence to each brand within 24 hours.
 
 > Available in Romanian and English (RO / EN toggle on every page).
 
@@ -10,9 +10,9 @@ BrandScope is an AI platform for festivals and the agencies that sell sponsorshi
 
 ## The problem
 
-Festivals sell sponsorships and sponsors pay for them, but nobody can answer the one question that matters when it is time to renew: **"What did we actually get for our money?"**
+Festivals sell sponsorships and brands pay for them, but nobody can answer the one question that matters when it is time to renew: **"What did we actually get for our money?"**
 
-- Sponsors get screenshots and vague numbers, weeks later.
+- Brands get screenshots and vague numbers, weeks later.
 - Influencer clips, booth traffic and sales live in different places and are never connected.
 - Agencies spend days assembling reports by hand, and the numbers cannot be checked.
 
@@ -20,7 +20,7 @@ Festivals sell sponsorships and sponsors pay for them, but nobody can answer the
 
 1. **Detects the brand in every clip.** An AI model (Gemini) watches the influencer's video, checks it against the campaign brief (logo, product, spoken mention, discount code on screen) and returns a checklist with the exact second and a frame as proof.
 2. **Links clips to real data.** Booth traffic (WiFi/BLE counts from an ESP32 sensor), sales uploaded as PDFs, tracked short links and discount codes are put next to each post. The report shows what changed *after* each clip went live.
-3. **Delivers the report in 24 hours.** Each sponsor gets an interactive report with a 0–10 score, a comparison with what the same reach would have cost as ads (CPM), the evidence frames, and a downloadable PDF. Reports are generated automatically at 24 hours and 7 days after posting, or on demand.
+3. **Delivers the report in 24 hours.** Each brand gets an interactive report with a 0–10 score, a comparison with what the same reach would have cost as ads (CPM), the evidence frames, and a downloadable PDF. Reports are generated automatically at 24 hours and 7 days after posting, or on demand.
 
 ### Honesty by design
 
@@ -34,8 +34,8 @@ Festivals sell sponsorships and sponsors pay for them, but nobody can answer the
 | Account | What they do |
 |---|---|
 | **Influencer** | Sees assigned campaigns and requirements, uploads a clip, gets an instant AI checklist, sends it for review, marks it as posted, follows earnings and scores. |
-| **Sponsor (brand)** | Creates campaigns, invites influencers, reviews clips with the AI checklist as evidence, approves or requests changes, reads reports and downloads PDFs, searches influencers and gets recommendations. |
-| **Festival** | Created by the BrandScope team. Sees the live booth heatmap, traffic per stand, sponsors, influencers (traffic before/after each post), profit, and booth reports. |
+| **Brand** | Creates campaigns, invites influencers, reviews clips with the AI checklist as evidence, approves or requests changes, reads reports and downloads PDFs, searches influencers and gets recommendations. |
+| **Festival** | Created by the BrandScope team. Sees the live booth heatmap, traffic per stand, brands, influencers (traffic before/after each post), profit, and booth reports. |
 
 ## The flow
 
@@ -43,7 +43,7 @@ Festivals sell sponsorships and sponsors pay for them, but nobody can answer the
 Influencer uploads clip ──► AI checks it against the brief ──► sends for review
         ▲                                                              │
         │ requests changes                                             ▼
-        └──────────────────────────── Sponsor reviews ── approves ──► posted
+        └──────────────────────────── Brand reviews ── approves ──► posted
                                                                        │
   ESP32 booth sensors ─┐                                               ▼
   Sales PDFs ──────────┼──────────────►  Report (24 h / 7 d / on demand) ──► PDF
@@ -124,7 +124,7 @@ The API works with no external keys: `DATA_MODE=mock` (default) uses sample metr
 | Role | Email | Password |
 |---|---|---|
 | Festival | `festival@demo.brandscope.ro` | `BEACH-DEMO-2026` |
-| Sponsor | `cartofiseria@demo.brandscope.ro` | `demo1234` |
+| Brand | `cartofiseria@demo.brandscope.ro` | `demo1234` |
 | Influencer | `iulia@demo.brandscope.ro` | `demo1234` |
 
 For the live booth map, run the sensor simulator in another terminal: `npm run simulate` (in `backend/`).
@@ -152,4 +152,8 @@ The full demo script, in presentation order, is in [`docs/demo.md`](docs/demo.md
 
 Working end to end in demo mode: accounts and email verification, campaigns, clip upload with AI analysis, review and approval, posting, reports and PDFs, search and recommendations, festival live map and booth reports, RO/EN interface.
 
-Not finished yet: live TikTok metric collection (sandbox access pending), real ESP32 hardware in the field (the API is ready, a simulator stands in), and the sponsor and festival dashboards beyond the current pages.
+Not finished yet: live TikTok metric collection (sandbox access pending), real ESP32 hardware in the field (the API is ready, a simulator stands in), and the brand and festival dashboards beyond the current pages.
+
+---
+
+**LINK PREZENTARE:** https://canva.link/brandscope

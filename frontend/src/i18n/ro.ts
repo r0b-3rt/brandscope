@@ -16,10 +16,10 @@ export const ro = {
     hero: {
         stats: ["până la raport", "surse de date", "tipuri de cont"],
         tagline:
-            "Dovada că sponsorizarea a funcționat. Găsim automat fiecare apariție a brandului în clipuri, o legăm de datele de la stand și livrăm raportul fiecărui sponsor în 24 de ore.",
+            "Dovada că sponsorizarea a funcționat. Găsim automat fiecare apariție a brandului în clipuri, o legăm de datele de la stand și livrăm raportul fiecărui brand în 24 de ore.",
         start: "Vrei să începi? Alege tipul de cont. Conturile de festival le creăm noi.",
         influencerAccount: "Cont influencer",
-        sponsorAccount: "Cont sponsor",
+        sponsorAccount: "Cont brand",
     },
 
     whatWeDo: {
@@ -29,19 +29,19 @@ export const ro = {
         steps: [
             { eyebrow: "Primul pas", title: "Detectăm brandul în fiecare clip.", text: "AI-ul găsește logo, produs, mențiune și sentiment în clipurile publicului și ale creatorilor." },
             { eyebrow: "Al doilea pas", title: "Legăm clipurile de datele reale.", text: "Punem alături traficul de la stand, cashless-ul și vânzările din PDF-uri, ca să vezi ce a adus fiecare apariție." },
-            { eyebrow: "Al treilea pas", title: "Livrăm raportul în 24 de ore.", text: "Fiecare sponsor primește un raport cu dovezi, interactiv și descărcabil în PDF, plus oferta de reînnoire." },
+            { eyebrow: "Al treilea pas", title: "Livrăm raportul în 24 de ore.", text: "Fiecare brand primește un raport cu dovezi, interactiv și descărcabil în PDF, plus oferta de reînnoire." },
         ],
     },
 
     how: {
         titleLines: ["Cum", "funcționează"],
         mark: "?",
-        intro: "Trei tipuri de cont, un singur circuit: festivalul și influencerii aduc datele, AI-ul le leagă, iar sponsorul primește raportul cu dovezi.",
+        intro: "Trei tipuri de cont, un singur circuit: festivalul și influencerii aduc datele, AI-ul le leagă, iar brandul primește raportul cu dovezi.",
         boxes: [
-            { title: "Festivalul aduce datele de la stand", text: "Echipa BrandScope creează contul. Festivalul urmărește traficul în timp real și încarcă vânzările sponsorilor." },
+            { title: "Festivalul aduce datele de la stand", text: "Echipa BrandScope creează contul. Festivalul urmărește traficul în timp real și încarcă vânzările brandurilor." },
             { title: "Influencerul aduce clipurile", text: "Își conectează TikTok, Instagram și YouTube și urmează cerințele campaniei." },
             { title: "AI-ul leagă totul", text: "Găsește brandul în clipuri și îl pune lângă traficul și vânzările de la stand." },
-            { title: "Sponsorul primește dovada", text: "Un raport interactiv, descărcabil în PDF, în 24 de ore, cu oferta de reînnoire gata de trimis." },
+            { title: "Brandul primește dovada", text: "Un raport interactiv, descărcabil în PDF, în 24 de ore, cu oferta de reînnoire gata de trimis." },
         ],
     },
 
@@ -102,7 +102,7 @@ export const ro = {
         title: "Creează cont",
         roles: {
             influencer: { label: "Influencer", hint: "Vezi campaniile, ce ai de făcut și cum a mers fiecare clip.", nameLabel: "Nume de creator", nameHint: "Numele sub care apari pe platforme." },
-            sponsor: { label: "Sponsor", hint: "Urmărești campaniile, primești rapoarte și cauți influenceri.", nameLabel: "Numele brandului", nameHint: "Numele brandului pe care îl sponsorizezi." },
+            sponsor: { label: "Brand", hint: "Urmărești campaniile, primești rapoarte și cauți influenceri.", nameLabel: "Numele brandului", nameHint: "Numele brandului pe care îl sponsorizezi." },
         },
         accountType: "Tipul de cont",
         nameMin: "Numele trebuie să aibă cel puțin 2 caractere.",
@@ -152,7 +152,7 @@ export const ro = {
     },
 
     account: {
-        orgLabels: { CREATOR: "Cont influencer", BRAND: "Cont sponsor", FESTIVAL: "Cont festival" },
+        orgLabels: { CREATOR: "Cont influencer", BRAND: "Cont brand", FESTIVAL: "Cont festival" },
         greeting: "Salut",
         signedIn: "Ești autentificat. Pagina contului tău vine în curând.",
         rows: { type: "Tip de cont", name: "Nume", email: "Email" },
@@ -215,7 +215,7 @@ export const ro = {
         title: "Campaniile mele",
         total: (n: number) => `${n} în total`,
         add: "Adaugă campanie",
-        empty: "Încă nu ai nicio campanie. Un sponsor ți-o alocă, iar ea apare aici.",
+        empty: "Încă nu ai nicio campanie. Un brand ți-o alocă, iar ea apare aici.",
         campaign: "Campanie",
         brand: "Brand",
         deadline: "Termen",
@@ -229,10 +229,10 @@ export const ro = {
     addModal: {
         title: "Adaugă o campanie",
         close: "Închide",
-        text: "Campaniile le creează sponsorii, iar ei ți le alocă. Ca să primești una, dă-i sponsorului emailul contului tău. Imediat ce te adaugă, campania apare în dashboard.",
+        text: "Campaniile le creează brandurile, iar ei ți le alocă. Ca să primești una, dă-i brandului emailul contului tău. Imediat ce te adaugă, campania apare în dashboard.",
         copy: "Copiază",
         copied: "Copiat",
-        unknown: "Nu cunoști un sponsor?",
+        unknown: "Nu cunoști un brand?",
         writeUs: "Scrie-ne",
         teamHelps: ", iar echipa te ajută.",
     },

@@ -40,6 +40,6 @@ export const resetPassword = (token: string, password: string) => api<Me>("post"
 
 export const ORG_LABEL: Record<OrgType, string> = {
     CREATOR: "Cont influencer",
-    BRAND: "Cont sponsor",
+    BRAND: "Cont brand",
     FESTIVAL: "Cont festival",
 };

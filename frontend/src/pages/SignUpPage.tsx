@@ -1,13 +1,13 @@
-import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { Link, NavLink, Navigate, useParams } from "react-router-dom";
 import AuthShell, { SubmitButton, linkClass } from "../components/auth/AuthShell";
 import Field from "../components/auth/Field";
 import FormAlert from "../components/auth/FormAlert";
-import { fieldErrors } from "../lib/api";
 import { useI18n } from "../i18n/LanguageContext";
-import { PASSWORD_MIN, isEmail, resendVerification, signUp } from "../lib/auth";
+import { fieldErrors } from "../lib/api";
 import type { Role } from "../lib/auth";
+import { PASSWORD_MIN, isEmail, resendVerification, signUp } from "../lib/auth";
 
 const ROLE_KEYS: Role[] = ["influencer", "sponsor"];
 
@@ -81,7 +81,8 @@ export default function SignUpPage() {
                 <>
                     <div className="flex flex-col gap-2">
                         <h1 className="font-heading text-4xl font-extrabold leading-none tracking-tighter sm:text-5xl">
-                            {t.signup.verifyTitle}<span className="text-accent">.</span>
+                            {t.signup.verifyTitle}
+                            <span className="text-accent">.</span>
                         </h1>
                         <p className="text-base text-paper/60">
                             {t.signup.verifyText(email.trim(), current.label.toLowerCase()).before}
@@ -108,7 +109,11 @@ export default function SignUpPage() {
                                 {t.signup.goLogin}
                             </Link>
                         </p>
-                        <button type="button" onClick={() => setVerifying(false)} className="w-fit text-left underline underline-offset-4 transition-colors hover:text-accent">
+                        <button
+                            type="button"
+                            onClick={() => setVerifying(false)}
+                            className="w-fit text-left underline underline-offset-4 transition-colors hover:text-accent"
+                        >
                             {t.signup.wrongEmail}
                         </button>
                     </div>
@@ -117,13 +122,18 @@ export default function SignUpPage() {
                 <>
                     <div className="flex flex-col gap-2">
                         <h1 className="font-heading text-4xl font-extrabold leading-none tracking-tighter sm:text-5xl">
-                            {t.signup.title}<span className="text-accent">.</span>
+                            {t.signup.title}
+                            <span className="text-accent">.</span>
                         </h1>
                         <p className="text-base text-paper/60">{current.hint}</p>
                     </div>
 
                     {/* tipul de cont: Influencer sau Sponsor */}
-                    <div role="tablist" aria-label={t.signup.accountType} className="grid grid-cols-2 gap-1 rounded-xl border border-paper/15 p-1">
+                    <div
+                        role="tablist"
+                        aria-label={t.signup.accountType}
+                        className="grid grid-cols-2 gap-1 rounded-xl border border-paper/15 p-1"
+                    >
                         {ROLES.map(r => (
                             <NavLink
                                 key={r.key}
@@ -155,7 +165,18 @@ export default function SignUpPage() {
                             autoComplete="organization"
                             autoFocus
                         />
-                        <Field label={t.auth.email} name="email" type="email" value={email} onChange={v => { setEmail(v); setErrors(e => ({ ...e, email: undefined })); }} error={errors.email} autoComplete="email" />
+                        <Field
+                            label={t.auth.email}
+                            name="email"
+                            type="email"
+                            value={email}
+                            onChange={v => {
+                                setEmail(v);
+                                setErrors(e => ({ ...e, email: undefined }));
+                            }}
+                            error={errors.email}
+                            autoComplete="email"
+                        />
                         <Field
                             label={t.auth.password}
                             name="password"
