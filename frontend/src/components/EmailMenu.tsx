@@ -38,7 +38,7 @@ export default function EmailMenu({ email }: { email: string }) {
                 aria-haspopup="menu"
                 aria-expanded={open}
                 onClick={() => setOpen(o => !o)}
-                className="font-heading text-lg font-bold underline decoration-2 underline-offset-4 transition-colors hover:text-accent sm:text-3xl"
+                className="font-heading text-[clamp(0.9rem,4.6vw,1.125rem)] font-bold underline decoration-2 underline-offset-4 transition-colors hover:text-accent sm:text-3xl"
             >
                 {email}
             </button>

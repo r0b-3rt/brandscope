@@ -7,6 +7,7 @@ import ScribbleLink from "./ScribbleLink";
 import { useAuth } from "../lib/AuthContext";
 import { useI18n } from "../i18n/LanguageContext";
 import LanguageToggle from "../i18n/LanguageToggle";
+import MobileMenu from "./MobileMenu";
 
 gsap.registerPlugin(useGSAP);
 
@@ -55,7 +56,12 @@ export default function HeroNav() {
 
     return (
         <nav ref={ref} aria-label={t.nav.main} className="self-end sm:self-auto">
-            <ul className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm font-medium lg:gap-x-5 xl:gap-x-6 xl:text-base">
+            {/* telefon și tabletă: hamburger */}
+            <div data-nav-item className="lg:hidden">
+                <MobileMenu items={links} />
+            </div>
+            {/* desktop: linkurile în rând */}
+            <ul className="hidden flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm font-medium lg:flex lg:gap-x-5 xl:gap-x-6 xl:text-base">
                 {links.map(l => (
                     <li key={l.href ?? l.to} data-nav-item>
                         {l.to ? (

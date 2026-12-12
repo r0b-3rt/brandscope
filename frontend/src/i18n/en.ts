@@ -12,6 +12,8 @@ export const en: Dict = {
         contact: "Contact",
         login: "Login",
         account: "My account",
+        menu: "Menu",
+        close: "Close menu",
     },
 
     hero: {

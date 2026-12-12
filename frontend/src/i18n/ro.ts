@@ -11,6 +11,8 @@ export const ro = {
         contact: "Contact",
         login: "Login",
         account: "Contul meu",
+        menu: "Meniu",
+        close: "Închide meniul",
     },
 
     hero: {
