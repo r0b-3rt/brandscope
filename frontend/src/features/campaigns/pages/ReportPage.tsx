@@ -1,0 +1,333 @@
+import { useCallback, useEffect, useState } from "react";
+import type { ReactNode } from "react";
+import { Link, useParams } from "react-router-dom";
+import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import Card, { CardLabel } from "@/shared/components/Card";
+import SponsorShell from "@/shared/layout/SponsorShell";
+import { errorMessage } from "@/shared/lib/api";
+import { useAuth } from "@/features/auth/AuthContext";
+import { formatDayLong, formatMoney, formatNumber, formatScore } from "@/shared/lib/format";
+import { PLATFORM_LABEL } from "@/features/influencer/influencer";
+import { clock, getReport, reportTitle } from "@/features/campaigns/workspace";
+import type { FullReport, Role, ScoreKey } from "@/features/campaigns/workspace";
+
+// Raportul complet al unei postări: nota și din ce e făcută, cifrele, cum au crescut vizualizările,
+// comparația cu reclamele, checklist-ul AI, click-uri și vânzări, plus concluzia scrisă. Același pentru brand și influencer.
+
+const COMPONENT: Record<ScoreKey, string> = {
+    brief: "Brief respectat",
+    views: "Vizualizări față de țintă",
+    engagement: "Engagement",
+    cost: "Cost față de reclame",
+    sentiment: "Comentarii pozitive",
+};
+const SOURCE: Record<string, string> = { MOCK: "simulare", MANUAL: "introduse manual", REAL: "de la platformă" };
+const pct = (v: number, digits = 1) => `${(v * 100).toFixed(digits).replace(".", ",")}%`;
+const HOUR = 3_600_000;
+
+function Metric({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
+    return (
+        <div className="rounded-2xl bg-paper/5 px-4 py-3">
+            <p className="text-xs text-paper/50">{label}</p>
+            <p className="mt-1 font-heading text-2xl font-extrabold leading-none">{value}</p>
+            {hint && <p className="mt-1.5 text-xs text-paper/50">{hint}</p>}
+        </div>
+    );
+}
+
+function ViewsChart({ data }: { data: NonNullable<FullReport["data"]> }) {
+    const posted = new Date(data.postedAt).getTime();
+    const points = data.history.map(h => ({ hour: Math.round(((new Date(h.capturedAt).getTime() - posted) / HOUR) * 10) / 10, views: h.views }));
+    if (points.length < 2) return <p className="text-sm text-paper/50">Prea puține măsurători pentru grafic.</p>;
+    const max = Math.max(data.expectedViews, ...points.map(p => p.views));
+    return (
+        <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={points} margin={{ top: 10, right: 16, bottom: 0, left: 0 }}>
+                    <defs>
+                        <linearGradient id="viewsFill" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="var(--color-accent)" stopOpacity={0.35} />
+                            <stop offset="100%" stopColor="var(--color-accent)" stopOpacity={0} />
+                        </linearGradient>
+                    </defs>
+                    <CartesianGrid vertical={false} stroke="rgba(245,245,240,0.1)" />
+                    <XAxis
+                        dataKey="hour"
+                        type="number"
+                        domain={[0, "dataMax"]}
+                        tickFormatter={h => (h >= 48 ? `${Math.round(h / 24)}z` : `${h}h`)}
+                        tickLine={false}
+                        axisLine={false}
+                        tick={{ fontSize: 12, fill: "rgba(245,245,240,0.5)" }}
+                    />
+                    <YAxis
+                        domain={[0, Math.ceil(max * 1.08)]}
+                        tickFormatter={v => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))}
+                        tickLine={false}
+                        axisLine={false}
+                        width={44}
+                        tick={{ fontSize: 12, fill: "rgba(245,245,240,0.5)" }}
+                    />
+                    <ReferenceLine y={data.expectedViews} stroke="rgba(245,245,240,0.4)" strokeDasharray="4 4" label={{ value: "ținta", position: "insideTopLeft", fill: "rgba(245,245,240,0.6)", fontSize: 12 }} />
+                    <Tooltip
+                        cursor={{ stroke: "rgba(245,245,240,0.25)" }}
+                        content={({ active, payload }) =>
+                            active && payload?.length ? (
+                                <div className="rounded-xl bg-paper px-3 py-2 text-xs text-midnight shadow-lg">
+                                    <p className="font-semibold">{formatNumber(payload[0].payload.views)} vizualizări</p>
+                                    <p className="text-midnight/60">la {payload[0].payload.hour} ore după postare</p>
+                                </div>
+                            ) : null
+                        }
+                    />
+                    <Area type="monotone" dataKey="views" stroke="var(--color-accent)" strokeWidth={2.5} fill="url(#viewsFill)" dot={false} />
+                </AreaChart>
+            </ResponsiveContainer>
+        </div>
+    );
+}
+
+export default function ReportPage() {
+    const { id = "" } = useParams();
+    const { user } = useAuth();
+    const role: Role = user!.organization.type === "BRAND" ? "BRAND" : "CREATOR";
+    const [report, setReport] = useState<FullReport | null>(null);
+    const [error, setError] = useState("");
+
+    const load = useCallback(async () => {
+        try {
+            setReport(await getReport(role, id));
+            setError("");
+        } catch (e) {
+            setError(errorMessage(e));
+        }
+    }, [id, role]);
+    useEffect(() => {
+        void load();
+    }, [load]);
+    // cât se generează, mai întrebăm
+    useEffect(() => {
+        if (!report || !["PENDING", "GENERATING"].includes(report.status)) return;
+        const t = window.setTimeout(() => void load(), 3000);
+        return () => window.clearTimeout(t);
+    }, [report, load]);
+
+    const d = report?.data;
+    const back = report ? `/cont/campanii/${report.campaignId}` : "/cont/campanii";
+
+    return (
+        <SponsorShell
+            title={d ? d.campaign.title : "Raport"}
+            subtitle={d ? `${report ? reportTitle(report) : ""} · ${d.creator.name} · ${PLATFORM_LABEL[d.platform]}` : "Se încarcă…"}
+            roleLabel={role === "BRAND" ? "Brand" : "Influencer"}
+            actions={
+                report?.pdfUrl && report.status === "READY" ? (
+                    <a href={report.pdfUrl} className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-5 text-sm font-semibold text-midnight hover:opacity-90">
+                        Descarcă PDF
+                    </a>
+                ) : null
+            }
+        >
+            <Link to={back} className="self-start text-sm text-paper/60 hover:text-paper">
+                ← Înapoi la campanie
+            </Link>
+
+            {error && (
+                <Card>
+                    <p role="alert" className="text-sm text-red-300">
+                        {error}
+                    </p>
+                </Card>
+            )}
+            {!report && !error && <div className="h-96 animate-pulse rounded-3xl border border-paper/10 bg-paper/[0.04]" />}
+            {report && !d && (
+                <Card>
+                    <p className="text-sm text-paper/70">
+                        {report.status === "FAILED" ? (report.error ?? "Raportul nu a putut fi generat.") : "Raportul se generează… durează câteva secunde."}
+                    </p>
+                </Card>
+            )}
+
+            {report && d && (
+                <div className="fade-in flex flex-col gap-5">
+                    {d.simulation && (
+                        <Card className="flex flex-col gap-1 border-accent/40">
+                            <p className="text-sm font-semibold">
+                                <span className="mr-2 rounded-full bg-accent px-2.5 py-0.5 text-xs text-midnight">Simulare</span>
+                                Scenariu: {d.simulation.scenario.label}
+                            </p>
+                            <p className="text-sm text-paper/60">
+                                {d.simulation.scenario.description} Cifrele sunt generate (contul nu e conectat la {PLATFORM_LABEL[d.platform]})
+                                {d.simulation.horizonHours ? `, ca și cum ar fi trecut ${d.simulation.horizonHours === 168 ? "7 zile" : `${d.simulation.horizonHours} de ore`} de la postare.` : "."}
+                            </p>
+                        </Card>
+                    )}
+
+                    {/* nota și din ce e făcută */}
+                    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                        <Card dark className="flex flex-col justify-between gap-6">
+                            <div>
+                                <CardLabel dark>Nota postării</CardLabel>
+                                <p className="mt-2 font-heading text-7xl font-extrabold leading-none tracking-tighter">
+                                    {formatScore(d.score.score)}
+                                    <span className="text-2xl text-midnight/50">/10</span>
+                                </p>
+                            </div>
+                            <p className="text-sm text-midnight/70">
+                                Cifre până la {formatDayLong(d.asOf)} · {d.source ? SOURCE[d.source] ?? d.source : "fără cifre"}
+                            </p>
+                        </Card>
+                        <Card className="flex flex-col gap-3">
+                            <CardLabel>Din ce e făcută nota</CardLabel>
+                            <ul className="flex flex-col gap-3">
+                                {(Object.keys(COMPONENT) as ScoreKey[]).map(k => {
+                                    const c = d.score.components[k];
+                                    return (
+                                        <li key={k} className="flex flex-col gap-1">
+                                            <div className="flex justify-between text-sm">
+                                                <span>{COMPONENT[k]}</span>
+                                                <span className="text-paper/60">
+                                                    {c.value === null ? "indisponibil" : `${formatScore(c.value * 10)}/10`} · {Math.round(c.weight * 100)}%
+                                                </span>
+                                            </div>
+                                            <div className="h-2 overflow-hidden rounded-full bg-paper/10">
+                                                <div className="h-full rounded-full bg-accent" style={{ width: `${(c.value ?? 0) * 100}%` }} />
+                                            </div>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </Card>
+                    </div>
+
+                    {/* cifrele */}
+                    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                        <Metric
+                            label="Vizualizări"
+                            value={d.metrics.views === null ? "–" : formatNumber(d.metrics.views)}
+                            hint={d.viewsProgress !== null ? `${pct(d.viewsProgress, 0)} din ținta de ${formatNumber(d.expectedViews)}` : undefined}
+                        />
+                        <Metric label="Engagement" value={d.engagementRate === null ? "–" : pct(d.engagementRate)} hint="aprecieri, comentarii, distribuiri și salvări / vizualizări" />
+                        <Metric
+                            label="Față de reclame plătite"
+                            value={d.ads.label ?? "–"}
+                            hint={d.ads.adViews !== null ? `aceiași bani în reclame: ~${formatNumber(Math.round(d.ads.adViews))} afișări (CPM ${formatMoney(d.cpm)})` : undefined}
+                        />
+                        <Metric label="Comentarii pozitive" value={d.sentiment ? pct(d.sentiment.positive, 0) : "–"} />
+                        <Metric label="Aprecieri" value={d.metrics.likes === null ? "–" : formatNumber(d.metrics.likes)} />
+                        <Metric label="Comentarii" value={d.metrics.comments === null ? "–" : formatNumber(d.metrics.comments)} />
+                        <Metric label="Distribuiri" value={d.metrics.shares === null ? "–" : formatNumber(d.metrics.shares)} />
+                        <Metric label="Salvări" value={d.metrics.saves === null ? "–" : formatNumber(d.metrics.saves)} hint={d.metrics.saves === null ? `${PLATFORM_LABEL[d.platform]} nu le face publice` : undefined} />
+                    </div>
+
+                    <Card className="flex flex-col gap-3">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                            <CardLabel>Cum au crescut vizualizările</CardLabel>
+                            <p className="text-xs text-paper/50">
+                                postat pe {formatDayLong(d.postedAt)}
+                                {d.postUrl && (
+                                    <>
+                                        {" · "}
+                                        <a href={d.postUrl} target="_blank" rel="noreferrer" className="underline underline-offset-4 hover:text-paper">
+                                            deschide postarea
+                                        </a>
+                                    </>
+                                )}
+                            </p>
+                        </div>
+                        <ViewsChart data={d} />
+                    </Card>
+
+                    {/* trafic și vânzări */}
+                    {(d.tracking || d.sales || d.trafficEffect) && (
+                        <div className="grid gap-3 sm:grid-cols-3">
+                            {d.tracking && <Metric label="Click-uri pe linkul scurt" value={formatNumber(d.tracking.clicks)} hint={`/r/${d.tracking.code}`} />}
+                            {d.sales && (
+                                <Metric
+                                    label={`Folosiri ale codului${d.tracking?.discountCode ? ` ${d.tracking.discountCode}` : ""}`}
+                                    value={formatNumber(d.sales.codeUses)}
+                                    hint={`${formatMoney(d.sales.codeRevenue)} vânzări · ${SOURCE[d.sales.source] ?? d.sales.source}`}
+                                />
+                            )}
+                            {d.trafficEffect && (
+                                <Metric
+                                    label="Trafic la stand după postare"
+                                    value={d.trafficEffect.change === null ? "–" : `${d.trafficEffect.change >= 0 ? "+" : ""}${pct(d.trafficEffect.change, 0)}`}
+                                    hint={`${Math.round(d.trafficEffect.beforePerHour)} → ${Math.round(d.trafficEffect.afterPerHour)} persoane / oră`}
+                                />
+                            )}
+                        </div>
+                    )}
+
+                    {/* concluzia */}
+                    <Card className="flex flex-col gap-4">
+                        <div className="flex items-center justify-between gap-2">
+                            <CardLabel>Concluzie</CardLabel>
+                            <span className="text-xs text-paper/40">{d.narrative.source === "ai" ? "✦ scrisă de AI din cifrele de mai sus" : "generată automat"}</span>
+                        </div>
+                        <p className="text-base leading-relaxed">{d.narrative.summary}</p>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            {d.narrative.strengths.length > 0 && (
+                                <div>
+                                    <p className="mb-2 text-sm font-semibold text-accent">Ce a mers</p>
+                                    <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-paper/80">
+                                        {d.narrative.strengths.map(s => (
+                                            <li key={s}>{s}</li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            )}
+                            {d.narrative.improvements.length > 0 && (
+                                <div>
+                                    <p className="mb-2 text-sm font-semibold">Ce se poate îmbunătăți</p>
+                                    <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-paper/80">
+                                        {d.narrative.improvements.map(s => (
+                                            <li key={s}>{s}</li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            )}
+                        </div>
+                        <p className="rounded-2xl bg-paper/5 px-4 py-3 text-sm">
+                            <strong>Recomandare:</strong> {d.narrative.recommendation}
+                        </p>
+                    </Card>
+
+                    {/* clipul și checklist-ul */}
+                    {d.brief && (
+                        <Card className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+                            {d.videoUrl ? (
+                                <video src={d.videoUrl} controls preload="metadata" className="max-h-[28rem] w-full rounded-2xl bg-black object-contain" />
+                            ) : (
+                                <div className="grid min-h-48 place-items-center rounded-2xl bg-paper/5 text-sm text-paper/50">Clipul nu mai e disponibil.</div>
+                            )}
+                            <div className="flex flex-col gap-3">
+                                <CardLabel>
+                                    Cerințele din contract {d.brief.passed !== null && `· ${d.brief.passed} din ${d.brief.total} îndeplinite`}
+                                </CardLabel>
+                                {d.brief.summary && <p className="text-sm text-paper/70">{d.brief.summary}</p>}
+                                <ul className="flex flex-col gap-2">
+                                    {d.brief.requirements.map(r => (
+                                        <li key={r.id} className="flex gap-3 rounded-2xl bg-paper/5 p-3">
+                                            {r.frameUrl && <img src={r.frameUrl} alt="" className="h-20 w-14 shrink-0 rounded-lg object-cover" />}
+                                            <div className="min-w-0 text-sm">
+                                                <p className="font-medium">
+                                                    <span className={r.passed ? "text-accent" : r.passed === false ? "text-red-300" : "text-paper/50"}>
+                                                        {r.passed ? "✓" : r.passed === false ? "✗" : "?"}
+                                                    </span>{" "}
+                                                    {r.text}
+                                                    {r.second !== null && <span className="text-paper/50"> · la {clock(r.second)}</span>}
+                                                </p>
+                                                {r.evidence && <p className="mt-0.5 text-paper/60">{r.evidence}</p>}
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        </Card>
+                    )}
+                </div>
+            )}
+        </SponsorShell>
+    );
+}
