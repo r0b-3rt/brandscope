@@ -1,5 +1,122 @@
+@import url("https://fonts.googleapis.com/css2?family=Chela+One&family=Exile&family=Montserrat:ital,wght@0,100..900;1,100..900&family=Syne:wght@400..800&display=swap");
+
 @import "tailwindcss";
-@import "./styles/fonts.css";
-@import "./styles/theme.css";
-@import "./styles/base.css";
-@import "./styles/utilities.css";
+
+@theme {
+    --color-midnight: #020307;
+    --color-page: #0b0b0c; /* fundalul paginii: culoarea din marginea de jos a videoului din hero (gri ~#1c1a1c la 50% peste midnight) */
+    --color-paper: #f5f5f0;
+    --color-accent: #74ff41;
+    --spacing-nav: 4.5rem;
+    --container-8xl: 90rem; /* max-w-8xl, nu există implicit în Tailwind */
+
+    /* fonturi: font-brand (logo), font-sans (text), font-heading (titluri), font-accent (detalii) */
+    --font-brand: "Chela One", sans-serif;
+    --font-sans: "Montserrat", ui-sans-serif, system-ui, sans-serif;
+    --font-heading: "Syne", "Montserrat", sans-serif;
+    --font-accent: "Exile", "Syne", sans-serif;
+}
+
+@layer base {
+    html {
+        scroll-behavior: smooth;
+        background-color: var(--color-page);
+        /* textură de granulație, ca cea din videoul din hero */
+        --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 1.6 0 0 0 -0.6'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='0.08'/></svg>");
+        background-image: var(--grain);
+        color: var(--color-paper);
+        font-family: var(--font-sans);
+    }
+    body {
+        margin: 0;
+        min-height: 100svh;
+        -webkit-font-smoothing: antialiased;
+    }
+}
+
+/* Border luminos: un arc îngust (~4% din contur) care urmărește direcția cursorului */
+.edge-glow {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 2px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s;
+    background: conic-gradient(
+        from calc(var(--angle, 0deg) - 9deg) at 50% 50%,
+        transparent 0deg,
+        var(--color-accent) 6deg,
+        var(--color-accent) 12deg,
+        transparent 18deg,
+        transparent 360deg
+    );
+    filter: drop-shadow(0 0 6px var(--color-accent));
+    -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+        linear-gradient(#000 0 0) content-box exclude,
+        linear-gradient(#000 0 0);
+}
+.magnetic:hover .edge-glow {
+    opacity: 1;
+}
+
+/* Strălucire care urmărește cursorul pe card (--px/--py setate din JS) */
+.card-glare {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s;
+    /* „screen” luminează doar zonele închise (textul, ilustrația): cardul alb rămâne alb, iar lumina se vede prin litere */
+    mix-blend-mode: screen;
+    background:
+        radial-gradient(
+            circle at var(--px, 50%) var(--py, 50%),
+            rgb(255 255 255 / 0.5) 0,
+            rgb(255 255 255 / 0.22) 5%,
+            rgb(255 255 255 / 0) 12%
+        ),
+        repeating-linear-gradient(100deg, rgb(255 255 255 / 0.3) 0 2px, rgb(255 255 255 / 0) 2px 6px);
+    -webkit-mask-image: radial-gradient(
+        circle at var(--px, 50%) var(--py, 50%),
+        #000 0,
+        rgb(0 0 0 / 0.6) 6%,
+        transparent 14%
+    );
+    mask-image: radial-gradient(circle at var(--px, 50%) var(--py, 50%), #000 0, rgb(0 0 0 / 0.6) 6%, transparent 14%);
+}
+.card-glare-back {
+    /* fața din spate e oglindită, deci inversăm orizontala */
+    background:
+        radial-gradient(
+            circle at calc(100% - var(--px, 50%)) var(--py, 50%),
+            rgb(255 255 255 / 0.5) 0,
+            rgb(255 255 255 / 0.22) 5%,
+            rgb(255 255 255 / 0) 12%
+        ),
+        repeating-linear-gradient(100deg, rgb(255 255 255 / 0.3) 0 2px, rgb(255 255 255 / 0) 2px 6px);
+    -webkit-mask-image: radial-gradient(
+        circle at calc(100% - var(--px, 50%)) var(--py, 50%),
+        #000 0,
+        rgb(0 0 0 / 0.6) 6%,
+        transparent 14%
+    );
+    mask-image: radial-gradient(
+        circle at calc(100% - var(--px, 50%)) var(--py, 50%),
+        #000 0,
+        rgb(0 0 0 / 0.6) 6%,
+        transparent 14%
+    );
+}
+[data-card]:hover .card-glare {
+    opacity: 1;
+}
+
+/* Vălul negru care urcă peste hero: sus transparent, jos plin, cu aceeași granulație ca pagina */
+.veil {
+  background-image: var(--grain), linear-gradient(to bottom, transparent 0, var(--color-page) 46%);
+}

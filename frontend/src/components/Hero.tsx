@@ -1,0 +1,39 @@
+import HeroActions from "./HeroActions";
+import HeroCopy from "./HeroCopy";
+import HeroNav from "./HeroNav";
+import HeroStats from "./HeroStats";
+
+// Încearcă ambele variante: schimbi doar `src`.
+const VIDEO = "/videos/hero-2.mp4";
+
+export default function Hero() {
+    return (
+        <section className="relative flex min-h-svh bg-midnight flex-col overflow-hidden px-3 py-8 sm:px-4 sm:py-20">
+            <video
+                className="absolute inset-0 size-full object-cover opacity-50"
+                src={VIDEO}
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="auto"
+                aria-hidden="true"
+            />
+
+            {/* sus-stânga: statistici · sus-dreapta: linkuri · jos-stânga: wordmark mare + text */}
+            <div className="relative mx-auto flex w-full max-w-8xl flex-1 flex-col justify-between p-6 sm:p-8">
+                <div className="flex flex-col-reverse gap-8 sm:flex-row sm:items-start sm:justify-between">
+                    <HeroStats />
+
+                    <HeroNav />
+                </div>
+
+                <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
+                    <HeroCopy />
+
+                    <HeroActions />
+                </div>
+            </div>
+        </section>
+    );
+}
