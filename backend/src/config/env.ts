@@ -1,0 +1,78 @@
+import "dotenv/config";
+import { z } from "zod";
+
+const emptyToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
+const optionalString = z.preprocess(emptyToUndefined, z.string().optional());
+
+const hex32Bytes = z
+  .string()
+  .regex(/^[0-9a-fA-F]{64}$/, "trebuie să fie 64 de caractere hex (32 de octeți)");
+
+export const envSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  CLIENT_URL: z.url().default("http://localhost:5173"),
+  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
+  DATA_MODE: z.enum(["mock", "live"]).default("mock"),
+
+  MONGO_URI: z.string().regex(/^mongodb(\+srv)?:\/\//, "trebuie să înceapă cu mongodb:// sau mongodb+srv://"),
+  REDIS_URL: z.string().regex(/^rediss?:\/\//, "trebuie să înceapă cu redis:// sau rediss://"),
+
+  JWT_SECRET: hex32Bytes,
+  TOKEN_ENCRYPTION_KEY: hex32Bytes,
+
+  SMTP_HOST: optionalString,
+  SMTP_PORT: z.coerce.number().int().default(587),
+  SMTP_USER: optionalString,
+  SMTP_PASS: optionalString,
+  MAIL_FROM: z.string().default("BrandScope <no-reply@brandscope.local>"),
+
+  GEMINI_API_KEY: optionalString,
+  GEMINI_MODEL: optionalString,
+
+  TIKTOK_CLIENT_KEY: optionalString,
+  TIKTOK_CLIENT_SECRET: optionalString,
+  TIKTOK_REDIRECT_URI: z.preprocess(emptyToUndefined, z.url().optional()),
+
+  YOUTUBE_API_KEY: optionalString,
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+export class EnvError extends Error {
+  constructor(public readonly issues: string[]) {
+    super(`Configurație invalidă în backend/.env:\n${issues.map((i) => `  - ${i}`).join("\n")}`);
+    this.name = "EnvError";
+  }
+}
+
+export function parseEnv(source: NodeJS.ProcessEnv): Env {
+  const result = envSchema.safeParse(source);
+  if (!result.success) {
+    throw new EnvError(
+      result.error.issues.map((issue) => `${issue.path.join(".") || "(rădăcină)"}: ${issue.message}`),
+    );
+  }
+  const env = result.data;
+  if (env.NODE_ENV === "production" && env.JWT_SECRET === env.TOKEN_ENCRYPTION_KEY) {
+    throw new EnvError(["JWT_SECRET și TOKEN_ENCRYPTION_KEY trebuie să fie diferite"]);
+  }
+  return env;
+}
+
+function loadEnv(): Env {
+  try {
+    return parseEnv(process.env);
+  } catch (err) {
+    // La pornire afișăm doar lista clară de probleme, fără stack trace.
+    if (err instanceof EnvError && process.env.NODE_ENV !== "test") {
+      console.error(err.message);
+      process.exit(1);
+    }
+    throw err;
+  }
+}
+
+export const env: Env = loadEnv();
+export const isProduction = env.NODE_ENV === "production";
+export const isTest = env.NODE_ENV === "test";
