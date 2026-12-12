@@ -31,6 +31,7 @@ export const envSchema = z.object({
   SMTP_PASS: optionalString,
   MAIL_FROM: z.string().default("BrandScope <no-reply@brandscope.local>"),
 
+  STORAGE_DIR: optionalString,
   GEMINI_API_KEY: optionalString,
   GEMINI_MODEL: optionalString,
 

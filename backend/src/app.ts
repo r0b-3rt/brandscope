@@ -6,6 +6,7 @@ import { corsOptions } from "./config/cors.js";
 import { errorHandler } from "./core/middleware/errorHandler.js";
 import { notFoundHandler } from "./core/middleware/notFound.js";
 import { requestLogger } from "./core/middleware/requestLogger.js";
+import { trackingRouter } from "./modules/tracking/trackingLinks.routes.js";
 import { apiRouter } from "./routes/index.js";
 
 export function createApp() {
@@ -22,6 +23,7 @@ export function createApp() {
   app.use(cookieParser());
 
   app.use("/api", apiRouter);
+  app.use(trackingRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

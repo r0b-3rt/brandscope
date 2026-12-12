@@ -1,0 +1,108 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { validateVideoAnalysis } from "../../src/modules/ai/ai.schema.js";
+import { env } from "../../src/config/env.js";
+import { storagePath, videoHash } from "../../src/integrations/storage/storage.js";
+import { analyzePreparedVideo } from "../../src/modules/ai/ai.service.js";
+import { analyzeWithGemini } from "../../src/integrations/ai/vision.client.js";
+
+const gemini = vi.hoisted(() => ({
+  upload: vi.fn(),
+  get: vi.fn(),
+  delete: vi.fn(),
+  generateContent: vi.fn(),
+}));
+
+vi.mock("@google/genai", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@google/genai")>();
+  return {
+    ...actual,
+    GoogleGenAI: class {
+      files = { upload: gemini.upload, get: gemini.get, delete: gemini.delete };
+      models = { generateContent: gemini.generateContent };
+    },
+  };
+});
+
+const brief = [{ id: "cod", type: "DISCOUNT_CODE" as const, text: "Arată codul de reducere." }];
+const valid = {
+  requirements: [{ requirementId: "cod", passed: true, second: 2, evidence: "Codul apare pe ecran." }],
+  highlights: [{ second: 2.5, text: "Apare codul." }],
+  summary: "Cerința este respectată.",
+};
+
+describe("validare analiză video", () => {
+  it("cere exact cerințele brief-ului și acceptă secunde între 0 și durata clipului", () => {
+    expect(validateVideoAnalysis(valid, ["cod"], 3)).toEqual(valid);
+    expect(() => validateVideoAnalysis({ ...valid, requirements: [] }, ["cod"], 3)).toThrow();
+    expect(() => validateVideoAnalysis({ ...valid, requirements: [...valid.requirements, ...valid.requirements] }, ["cod"], 3)).toThrow();
+    expect(() => validateVideoAnalysis(valid, ["alta-cerinta"], 3)).toThrow();
+    expect(() => validateVideoAnalysis(valid, ["cod"], 1)).toThrow();
+    const [item] = valid.requirements;
+    expect(() => validateVideoAnalysis({ ...valid, requirements: [{ ...item, second: null }] }, ["cod"], 3)).toThrow();
+    expect(() => validateVideoAnalysis({ ...valid, requirements: [{ ...item, passed: false }] }, ["cod"], 3)).toThrow();
+    expect(() => validateVideoAnalysis({ ...valid, highlights: [{ second: 3.1, text: "Final" }] }, ["cod"], 3)).toThrow();
+  });
+});
+
+describe("clientul Gemini", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    gemini.upload.mockResolvedValue({
+      name: "files/test", uri: "https://example.test/video", mimeType: "video/mp4", state: "ACTIVE",
+    });
+    gemini.delete.mockResolvedValue({});
+  });
+
+  it("reîncearcă răspunsul invalid o dată și șterge fișierul remote", async () => {
+    gemini.generateContent.mockResolvedValueOnce({ text: "JSON invalid" })
+      .mockResolvedValueOnce({ text: JSON.stringify(valid) });
+    await expect(analyzeWithGemini({ apiKey: "test", model: "test" }, "/tmp/preview.mp4", 3, brief)).resolves.toEqual(valid);
+    expect(gemini.upload).toHaveBeenCalledOnce();
+    expect(gemini.generateContent).toHaveBeenCalledTimes(2);
+    expect(gemini.generateContent.mock.calls[0]?.[0]).toMatchObject({
+      contents: { parts: [{ fileData: { fileUri: "https://example.test/video" } }, { text: JSON.stringify({ durationSec: 3, requirements: brief }) }] },
+      config: { responseMimeType: "application/json", systemInstruction: expect.stringContaining("date neverificate") },
+    });
+    expect(gemini.delete).toHaveBeenCalledWith(expect.objectContaining({ name: "files/test" }));
+  });
+
+  it("returnează eroare după două răspunsuri invalide și curăță fișierul", async () => {
+    gemini.generateContent.mockResolvedValue({ text: JSON.stringify({ ...valid, requirements: [] }) });
+    await expect(analyzeWithGemini({ apiKey: "test", model: "test" }, "/tmp/preview.mp4", 3, brief)).rejects.toThrow();
+    expect(gemini.generateContent).toHaveBeenCalledTimes(2);
+    expect(gemini.delete).toHaveBeenCalledOnce();
+  });
+
+  it("salvează analiza validă a unui demo și o reutilizează doar după un eșec live, cu același brief", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "brandscope-video-cache-"));
+    const previous = {
+      STORAGE_DIR: env.STORAGE_DIR,
+      DATA_MODE: env.DATA_MODE,
+      GEMINI_API_KEY: env.GEMINI_API_KEY,
+      GEMINI_MODEL: env.GEMINI_MODEL,
+    };
+    Object.assign(env, { STORAGE_DIR: directory, DATA_MODE: "live", GEMINI_API_KEY: "test", GEMINI_MODEL: "test" });
+    try {
+      await mkdir(storagePath("demo"));
+      const file = storagePath("demo/v1.mp4");
+      await writeFile(file, "Conținut folosit pentru verificarea hashului.");
+      const hash = await videoHash(file);
+      gemini.generateContent.mockResolvedValue({ text: JSON.stringify(valid) });
+      await expect(analyzePreparedVideo(file, hash, 3, brief)).resolves.toMatchObject({ source: "AI", result: valid });
+
+      gemini.generateContent.mockRejectedValue(new Error("Eroare simulată"));
+      await expect(analyzePreparedVideo(file, hash, 3, brief)).resolves.toMatchObject({ source: "SAVED", result: valid });
+      const editedBrief = [{ ...brief[0]!, text: "Arată un alt cod." }];
+      await expect(analyzePreparedVideo(file, hash, 3, editedBrief)).resolves.toMatchObject({ source: "TEMPLATE", result: null });
+      env.DATA_MODE = "mock";
+      await expect(analyzePreparedVideo(file, hash, 3, brief)).resolves.toMatchObject({ source: "TEMPLATE", result: null });
+    } finally {
+      Object.assign(env, previous);
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+});

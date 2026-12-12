@@ -1,0 +1,99 @@
+import { createHash, randomUUID } from "node:crypto";
+import { Types } from "mongoose";
+import { redisEnabled } from "../../config/redis.js";
+import { badRequest, conflict, notFound, serviceUnavailable } from "../../core/errors/httpErrors.js";
+import { type Pagination, pageMeta, toSkip } from "../../core/utils/pagination.js";
+import { CampaignModel } from "../campaigns/campaigns.model.js";
+import { SubmissionModel } from "../submissions/submissions.model.js";
+import { ReportModel, type Report } from "./reports.model.js";
+import type { CreateReport } from "./reports.schema.js";
+import type { ReportFacts } from "./reports.types.js";
+
+type ReportRecord = Report & { _id: Types.ObjectId };
+
+export function reportSummary(report: ReportRecord) {
+  return {
+    id: String(report._id), campaignId: String(report.campaignId),
+    submissionId: report.submissionId ? String(report.submissionId) : null,
+    milestone: report.milestone, status: report.status, score: report.score ?? null,
+    scheduledFor: report.scheduledFor ?? null, createdAt: report.createdAt, error: report.error ?? null,
+  };
+}
+
+export async function listReports(brandId: string, campaignId: string, pagination: Pagination) {
+  if (!await CampaignModel.exists({ _id: campaignId, brandId })) throw notFound("Campania nu există.");
+  const filter = { type: "CAMPAIGN", brandId, campaignId };
+  const [results, total] = await Promise.all([
+    ReportModel.find(filter).select("-data").sort({ createdAt: -1, _id: -1 })
+      .skip(toSkip(pagination)).limit(pagination.limit).lean(),
+    ReportModel.countDocuments(filter),
+  ]);
+  return { data: results.map(reportSummary), meta: pageMeta(pagination, total) };
+}
+
+export async function createReport(brandId: string, campaignId: string, input: CreateReport) {
+  const campaign = await CampaignModel.findOne({ _id: campaignId, brandId }).select("festivalId").lean();
+  if (!campaign) throw notFound("Campania nu există.");
+  const candidates = await SubmissionModel.find({
+    campaignId, status: "POSTED", "postLinks.0": { $exists: true },
+    ...(input.submissionId ? { _id: input.submissionId } : {}),
+  }).select("_id").limit(2).lean();
+  if (input.submissionId && !candidates.length) throw notFound("Postarea nu există în campanie.");
+  if (!candidates.length) throw conflict("Campania nu are încă postări pentru raport.");
+  if (candidates.length > 1) throw badRequest("Alege postarea pentru care vrei raportul.");
+  if (!redisEnabled) throw serviceUnavailable("Generarea rapoartelor necesită Redis.");
+  const submissionId = candidates[0]!._id;
+  const signature = JSON.stringify([brandId, campaignId, submissionId, input.requestId ?? randomUUID()]);
+  const _id = new Types.ObjectId(createHash("sha256").update(signature).digest("hex").slice(0, 24));
+  const filter = { _id, brandId, campaignId, submissionId, milestone: "MANUAL" };
+  const now = new Date();
+  const report = await ReportModel.findOneAndUpdate(filter, {
+    $setOnInsert: { ...filter, type: "CAMPAIGN", festivalId: campaign.festivalId,
+      scheduledFor: now, status: "PENDING", createdAt: now, updatedAt: now },
+  }, { upsert: true, new: true, timestamps: false, runValidators: true }).catch(async (error: { code?: number }) => {
+    if (error.code === 11000) return ReportModel.findOne(filter);
+    throw error;
+  });
+  if (!report) throw conflict("Raportul nu a putut fi creat.");
+  return reportSummary(report);
+}
+
+export async function getSponsorReport(brandId: string, id: string) {
+  const report = await ReportModel.findOne({ _id: id, brandId, type: "CAMPAIGN" }).lean();
+  if (!report) throw notFound("Raportul nu există.");
+  return report;
+}
+
+type StoredData = Partial<Omit<ReportFacts, "brief">> & {
+  brief?: Partial<ReportFacts["brief"]>;
+};
+
+export function describeReport(report: ReportRecord) {
+  const summary = reportSummary(report);
+  const stored = report.status === "READY" ? report.data as StoredData | null : null;
+  if (!stored) return { ...summary, data: null };
+  const { mediaPaths, brief, ...data } = stored;
+  const base = `/api/sponsor/reports/${report._id}`;
+  return {
+    ...summary,
+    data: {
+      ...data,
+      brief: brief ? {
+        ...brief,
+        requirements: brief.requirements?.map(({ framePath, ...requirement }) => ({
+          ...requirement, frameUrl: framePath ? `${base}/frames/${encodeURIComponent(requirement.id)}` : null,
+        })) ?? [],
+      } : null,
+      videoUrl: mediaPaths?.video ? `${base}/video` : null,
+    },
+  };
+}
+
+export function reportMediaPath(report: ReportRecord, requirementId?: string) {
+  const data = report.status === "READY" ? report.data as StoredData | null : null;
+  const path = requirementId
+    ? data?.brief?.requirements?.find(({ id }) => id === requirementId)?.framePath
+    : data?.mediaPaths?.video;
+  if (!path) throw notFound("Fișierul raportului nu există.");
+  return path;
+}

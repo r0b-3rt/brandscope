@@ -1,5 +1,6 @@
 import { type HydratedDocument, type InferSchemaType, Schema, model } from "mongoose";
 import { PLATFORMS } from "../../core/db/enums.js";
+import { countValidator } from "../../core/db/fields.js";
 
 /**
  * Fluxul unui video:
@@ -18,6 +19,8 @@ export const SUBMISSION_STATUSES = [
   "POSTED",
 ] as const;
 export type SubmissionStatus = (typeof SUBMISSION_STATUSES)[number];
+export const REVIEW_LOCK_STATUSES: SubmissionStatus[] = ["SENT", "APPROVED", "POSTED"];
+export const SPONSOR_VISIBLE_STATUSES: SubmissionStatus[] = [...REVIEW_LOCK_STATUSES, "CHANGES_REQUESTED"];
 
 /** AI = răspuns nou; SAVED = plasa de siguranță pentru v1/v2; TEMPLATE = șablon când AI-ul a picat; MOCK = date de exemplu (seed). */
 export const ANALYSIS_SOURCES = ["AI", "SAVED", "TEMPLATE", "MOCK"] as const;
@@ -60,11 +63,14 @@ const submissionSchema = new Schema(
     campaignId: { type: Schema.Types.ObjectId, ref: "Campaign", required: true },
     creatorId: { type: Schema.Types.ObjectId, ref: "Organization", required: true },
     platform: { type: String, enum: PLATFORMS, required: true },
+    // Poziția clipului în locurile alocate pe platformă. Clipurile vechi aparțin primului loc.
+    slotNumber: { type: Number, required: true, min: 1, default: 1, validate: countValidator },
     version: { type: Number, required: true, min: 1, default: 1 },
     video: {
       type: new Schema(
         {
           path: { type: String, required: true },
+          previewPath: { type: String, default: null },
           /** sha256 al fișierului; după el găsim rezultatul salvat dinainte pentru v1/v2. */
           hash: { type: String, required: true },
           durationSec: { type: Number, required: true, min: 0, max: 180 },
@@ -75,6 +81,7 @@ const submissionSchema = new Schema(
     },
     status: { type: String, enum: SUBMISSION_STATUSES, required: true, default: "UPLOADED" },
     analysis: { type: analysisSchema, default: null },
+    analysisAttemptId: { type: String, default: null, select: false },
     /** Procent de cerințe trecute (0–10), calculat în cod din analiză. */
     score: { type: Number, min: 0, max: 10, default: null },
     sponsorDecision: {
@@ -88,6 +95,7 @@ const submissionSchema = new Schema(
       ),
       default: null,
     },
+    reportsScheduledAt: { type: Date, default: null, select: false },
     postLinks: {
       type: [
         new Schema(
@@ -106,9 +114,14 @@ const submissionSchema = new Schema(
 );
 
 submissionSchema.index({ campaignId: 1, creatorId: 1, platform: 1, version: 1 }, { unique: true });
+submissionSchema.index(
+  { campaignId: 1, creatorId: 1, platform: 1, slotNumber: 1 },
+  { unique: true, partialFilterExpression: { status: { $in: REVIEW_LOCK_STATUSES } } },
+);
 submissionSchema.index({ creatorId: 1, createdAt: -1 });
 submissionSchema.index({ "video.hash": 1 });
 submissionSchema.index({ status: 1 });
+submissionSchema.index({ status: 1, reportsScheduledAt: 1, _id: 1 });
 
 // Secundele din analiză nu pot depăși durata video-ului.
 submissionSchema.path("analysis").validate(function (

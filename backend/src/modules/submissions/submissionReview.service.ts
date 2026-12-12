@@ -1,0 +1,106 @@
+import { badRequest, conflict, notFound } from "../../core/errors/httpErrors.js";
+import { CampaignModel } from "../campaigns/campaigns.model.js";
+import { parsePostLink } from "./postLink.js";
+import {
+  REVIEW_LOCK_STATUSES, SPONSOR_VISIBLE_STATUSES, type SubmissionDocument, SubmissionModel,
+} from "./submissions.model.js";
+import type { PostSubmission } from "./submissions.schema.js";
+import { latestInSlot, ownSubmission, submissionSlotFilter } from "./submissions.service.js";
+
+export async function sponsorSubmission(id: string, brandId: string) {
+  const submission = await SubmissionModel.findOne({ _id: id, status: { $in: SPONSOR_VISIBLE_STATUSES } });
+  if (!submission) throw notFound("Clipul nu există.");
+  const campaign = await CampaignModel.findOne({
+    _id: submission.campaignId, brandId, "deliverables.creatorId": submission.creatorId,
+  }).select("title status requirements deliverables").lean();
+  if (!campaign) throw notFound("Clipul nu există.");
+  return { submission, campaign };
+}
+
+export async function sendSubmission(id: string, creatorId: string) {
+  const submission = await ownSubmission(id, creatorId);
+  if (REVIEW_LOCK_STATUSES.includes(submission.status)) return submission;
+  if (submission.status !== "ANALYZED" && submission.status !== "ANALYSIS_FAILED") {
+    throw conflict("Poți trimite doar o versiune disponibilă pentru verificare.");
+  }
+  const campaign = await CampaignModel.findOne({ _id: submission.campaignId, "deliverables.creatorId": creatorId })
+    .select("status deliverables").lean();
+  if (campaign?.status !== "ACTIVE") throw conflict("Poți trimite clipul doar într-o campanie activă.");
+  const slotNumber = submission.slotNumber ?? 1;
+  const assigned = campaign.deliverables.find((item) => item.creatorId.equals(creatorId));
+  if (!assigned?.slots.some((slot) => slot.platform === submission.platform && slot.count >= slotNumber)) {
+    throw conflict("Locul clipului nu mai este alocat influencerului.");
+  }
+  const scope = { campaignId: submission.campaignId, creatorId, platform: submission.platform };
+  const [latest, review] = await Promise.all([
+    latestInSlot(scope, slotNumber),
+    SubmissionModel.exists({ ...scope, ...submissionSlotFilter(slotNumber), status: { $in: REVIEW_LOCK_STATUSES } }),
+  ]);
+  if (review) {
+    if (review._id.equals(submission._id)) return ownSubmission(id, creatorId);
+    throw conflict("Altă versiune a clipului este deja la sponsor sau a fost aprobată.");
+  }
+  if (!latest?._id.equals(submission._id)) throw conflict("Trimite cea mai recentă versiune a clipului.");
+
+  try {
+    const updated = await SubmissionModel.findOneAndUpdate(
+      { _id: submission._id, creatorId, status: submission.status },
+      { $set: { status: "SENT", slotNumber } },
+      { new: true, runValidators: true },
+    );
+    if (updated) return updated;
+  } catch (error) {
+    if ((error as { code?: number }).code !== 11000) throw error;
+  }
+  const current = await ownSubmission(id, creatorId);
+  if (REVIEW_LOCK_STATUSES.includes(current.status)) return current;
+  throw conflict("Starea clipului s-a schimbat sau altă versiune este în verificare.");
+}
+
+type Decision = "APPROVED" | "CHANGES_REQUESTED";
+
+function sameDecision(submission: SubmissionDocument, decision: Decision, message: string) {
+  const previous = submission.sponsorDecision;
+  return previous?.decision === decision && previous.message === message;
+}
+
+export async function decideSubmission(id: string, brandId: string, decision: Decision, message: string) {
+  const { submission, campaign } = await sponsorSubmission(id, brandId);
+  if (sameDecision(submission, decision, message)) return submission;
+  if (campaign.status !== "ACTIVE" || submission.status !== "SENT") {
+    throw conflict("Clipul poate primi o decizie doar cât timp este la sponsor într-o campanie activă.");
+  }
+  const updated = await SubmissionModel.findOneAndUpdate(
+    { _id: submission._id, status: "SENT" },
+    { $set: {
+      status: decision,
+      slotNumber: submission.slotNumber ?? 1,
+      sponsorDecision: { decision, message, at: new Date() },
+    } },
+    { new: true, runValidators: true },
+  );
+  if (updated) return updated;
+  const latest = (await sponsorSubmission(id, brandId)).submission;
+  if (sameDecision(latest, decision, message)) return latest;
+  throw conflict("Clipul are deja o decizie.");
+}
+
+export async function markSubmissionPosted(id: string, creatorId: string, input: PostSubmission) {
+  const submission = await ownSubmission(id, creatorId);
+  const post = parsePostLink(input.url, submission.platform);
+  if (submission.status === "POSTED" && submission.postLinks.some(({ url }) => url === post.url)) return submission;
+  if (submission.status !== "APPROVED") throw conflict("Clipul trebuie aprobat înainte de a marca postarea.");
+  const now = new Date();
+  const postedAt = input.postedAt ?? now;
+  if (postedAt > now) throw badRequest("Data postării nu poate fi în viitor.");
+
+  const updated = await SubmissionModel.findOneAndUpdate(
+    { _id: submission._id, creatorId, status: "APPROVED" },
+    { $set: { status: "POSTED", slotNumber: submission.slotNumber ?? 1, postLinks: [{ ...post, postedAt }] } },
+    { new: true, runValidators: true },
+  );
+  if (updated) return updated;
+  const current = await ownSubmission(id, creatorId);
+  if (current.status === "POSTED" && current.postLinks.some(({ url }) => url === post.url)) return current;
+  throw conflict("Clipul are deja o postare sau starea s-a schimbat.");
+}

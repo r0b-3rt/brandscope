@@ -4,6 +4,8 @@ import { connectDatabase, disconnectDatabase } from "./config/database.js";
 import { env } from "./config/env.js";
 import { logger } from "./config/logger.js";
 import { connectRedis, disconnectRedis } from "./config/redis.js";
+import { startReportWorker } from "./jobs/queues/report.queue.js";
+import { startVideoAnalysisWorker } from "./jobs/workers/index.js";
 
 async function main() {
   const app = createApp();
@@ -19,6 +21,9 @@ async function main() {
     ),
   ]);
 
+  const videoWorker = startVideoAnalysisWorker();
+  const reportWorker = startReportWorker();
+
   server.listen(env.PORT, () => {
     logger.info(`API pornit pe http://localhost:${env.PORT}/api (DATA_MODE=${env.DATA_MODE})`);
   });
@@ -29,6 +34,7 @@ async function main() {
     closing = true;
     logger.info({ signal }, "Oprire...");
     server.close();
+    await Promise.allSettled([videoWorker?.close(), reportWorker?.close()]);
     await Promise.allSettled([disconnectDatabase(), disconnectRedis()]);
     process.exit(0);
   };

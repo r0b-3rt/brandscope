@@ -78,24 +78,28 @@ Indexuri: `(brandId, createdAt desc)`, `festivalId`, `deliverables.creatorId`.
 |---|---|---|
 | campaignId, creatorId | ObjectId | |
 | platform | `TIKTOK` \| `INSTAGRAM` \| `YOUTUBE` | |
-| version | int ≥ 1 | altă versiune = document nou |
-| video | `{ path, hash, durationSec }` | sha256; maxim 180 s |
+| slotNumber | int ≥ 1 | locul clipului în platforma livrabilului. Pentru documentele vechi se folosește 1. |
+| version | int ≥ 1 | număr unic în campanie pentru același influencer și aceeași platformă. O versiune nouă primește propriul document. |
+| video | `{ path, previewPath, hash, durationSec }` | sha256; maxim 180 s |
 | status | vezi mai jos | |
 | analysis | `{ requirements[{requirementId, passed, second, evidence, framePath}], highlights[{second, text}], summary, source, model, analyzedAt, error }` \| null | `source`: `AI`, `SAVED` (plasa de siguranță v1/v2), `TEMPLATE`, `MOCK` (seed). Toate secundele între 0 și `durationSec` (validat). |
 | score | 0–10 \| null | |
 | sponsorDecision | `{ decision: APPROVED \| CHANGES_REQUESTED, message, at }` \| null | |
 | postLinks[] | `{ url, externalId, postedAt }` | |
+| reportsScheduledAt | Date \| null | intern, setat după programarea rapoartelor automate |
 
 Stări: `UPLOADED → ANALYZING → ANALYZED` (sau `ANALYSIS_FAILED`) `→ SENT → APPROVED` sau `CHANGES_REQUESTED`, apoi `APPROVED → POSTED`.
 
-Indexuri: **unic** `(campaignId, creatorId, platform, version)`, `(creatorId, createdAt desc)`, `video.hash`, `status`.
+`video.previewPath` indică MP4-ul pregătit pentru redare. `analysisAttemptId` este intern și leagă publicarea rezultatului de tentativa curentă a workerului.
+
+Indexuri: **unic** `(campaignId, creatorId, platform, version)`, **unic parțial** `(campaignId, creatorId, platform, slotNumber)` pentru stările `SENT`, `APPROVED` și `POSTED`, `(creatorId, createdAt desc)`, `video.hash`, `status`.
 
 ### `connectedAccounts`
 `organizationId`, `platform`, `externalId`, `handle`, `followers`, `accessTokenEnc`, `refreshTokenEnc` (AES-256-GCM cu `TOKEN_ENCRYPTION_KEY`, `select: false`), `expiresAt`, `source`.
 Indexuri: **unic** `(organizationId, platform)`, `(platform, followers desc)`.
 
 ### `metricSnapshots`
-`submissionId`, `platform`, `capturedAt`, `views` (obligatoriu), `likes`, `comments`, `shares`, `saves` (`null` = indisponibil; TikTok Display API nu dă salvări), `source`.
+`submissionId`, `platform`, `capturedAt`, `views` (obligatoriu), `likes`, `comments`, `shares`, `saves` (`null` = indisponibil; TikTok Display API nu dă salvări), `source`. `sentimentPositive` este opțional și folosit doar din snapshot-uri `MANUAL` sau `MOCK`.
 Index: `(submissionId, capturedAt)`.
 
 ## Rapoarte și vânzări
@@ -107,19 +111,20 @@ Index: `(submissionId, capturedAt)`.
 | campaignId, submissionId, standId | ObjectId \| null | |
 | brandId, festivalId | ObjectId \| null | copiate pentru verificarea accesului |
 | milestone | `24H` \| `7D` \| `MANUAL` | |
+| scheduledFor | Date \| null | termenul până la care raportul folosește snapshot-urile |
 | data | obiect | cifrele înghețate; aceleași pentru pagină și PDF |
 | score | 0–10 \| null | calculată în cod |
 | pdfPath | string \| null | |
 | status | `PENDING` \| `GENERATING` \| `READY` \| `FAILED` | + `error` |
 
-Indexuri: `(brandId|festivalId|campaignId|standId, createdAt desc)`; **unic parțial** `(submissionId, milestone)` doar pentru `24H`/`7D` (un singur raport automat per postare; `MANUAL` oricâte).
+Indexuri: `(brandId|festivalId|campaignId|standId, createdAt desc)`, `(type, status, scheduledFor)`; **unic parțial** `(submissionId, milestone)` doar pentru `24H`/`7D` (un singur raport automat per postare; `MANUAL` oricâte).
 
 ### `salesUploads`
-`brandId`, `standId`, `filePath`, `status` (`PENDING` \| `PROCESSED` \| `FAILED`), `error`, `entries[{ from, to, product, quantity, amount (bani), discountCode }]`.
+`brandId`, `standId`, `filePath`, `status` (`PENDING` \| `PROCESSED` \| `FAILED`), `error`, `source` (`MANUAL` sau `MOCK`), `entries[{ from, to, product, quantity, amount (bani), discountCode }]`.
 Indexuri: `(brandId, createdAt desc)`, `standId`.
 
 ### `trackingLinks`
-`code` (**unic**, 4–32 caractere `A-Z a-z 0-9 _ -`), `campaignId`, `creatorId`, `targetUrl` (doar `http(s)://`), `discountCode`, `clicks`.
+`code` (**unic**, 4–32 caractere `A-Z a-z 0-9 _ -`), `campaignId`, `creatorId`, `targetUrl` (doar `http(s)://`), `discountCode`, `clicks`, `source`.
 Index: `(campaignId, creatorId)`.
 
 ## Festival și Live

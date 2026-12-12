@@ -1,18 +1,17 @@
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Types } from "mongoose";
+import type { VideoBrief } from "../../modules/ai/ai.types.js";
 import type { Platform } from "../../core/db/enums.js";
 import { addDays, addHours, addMinutes, bucharestAt, bucharestDayStart, bucharestParts } from "../../core/utils/dates.js";
 import {
   type MinuteCount,
-  adViewsEquivalent,
-  adsComparisonRatio,
   averageScore,
-  computeScore,
-  formatMultiplier,
   trafficEffect,
 } from "../../core/utils/metrics.js";
 import { hashSecret } from "../../core/utils/password.js";
+import { calculateReport, templateNarrative } from "../../modules/reports/reportBuilder.service.js";
+import type { ReportFacts } from "../../modules/reports/reports.types.js";
 import {
   CampaignModel,
   ConnectedAccountModel,
@@ -34,6 +33,7 @@ import {
   DEMO_DOMAIN,
   DEMO_FESTIVAL_CODE,
   DEMO_PASSWORD,
+  DEMO_VIDEO_BRIEF,
   FESTIVAL,
   HOURLY_PROFILE,
   IULIA_SCENARIO_HOURLY,
@@ -74,7 +74,7 @@ interface CampaignPlan {
   product: string;
   discountCode: string | null;
   cpm: number;
-  requirements?: { id: string; text: string; type: "SPOKEN" | "VISUAL" | "DISCOUNT_CODE" | "ON_SCREEN_TEXT" }[];
+  requirements?: VideoBrief;
   deliverables: DeliverablePlan[];
 }
 
@@ -128,11 +128,7 @@ const CAMPAIGNS: CampaignPlan[] = [
     product: "Cartofi prăjiți cu sos de casă",
     discountCode: "FINAL15",
     cpm: 2_500,
-    requirements: [
-      { id: "r1", text: "Spune numele Cartofiseria", type: "SPOKEN" },
-      { id: "r2", text: "Arată standul Cartofiseria de la festival", type: "VISUAL" },
-      { id: "r3", text: "Spune sau arată codul FINAL15", type: "DISCOUNT_CODE" },
-    ],
+    requirements: DEMO_VIDEO_BRIEF,
     deliverables: [
       { creator: "iulia", platform: "TIKTOK", fee: 120_000, expectedViews: 50_000, deadlineInDays: 2, state: "NOT_STARTED" },
     ],
@@ -349,8 +345,9 @@ interface PostedInfo {
   brandId: Types.ObjectId;
   campaignId: Types.ObjectId;
   postedAt: Date;
-  passed: number;
-  total: number;
+  postUrl: string;
+  brief: ReportFacts["brief"];
+  linkCode: string;
   snapshots: { capturedAt: Date; views: number; likes: number; comments: number; shares: number; saves: number | null }[];
 }
 
@@ -507,6 +504,7 @@ export async function runDemoSeed({ now = new Date(), storageDir = DEFAULT_STORA
         targetUrl,
         discountCode: plan.discountCode,
         clicks: d.clicksNow ?? 0,
+        source: "MOCK",
       });
       trackingCount++;
       if (d.state === "NOT_STARTED") continue;
@@ -609,8 +607,15 @@ export async function runDemoSeed({ now = new Date(), storageDir = DEFAULT_STORA
         brandId,
         campaignId: campaign._id,
         postedAt,
-        passed: passedIds.length,
-        total: requirements.length,
+        postUrl: url,
+        linkCode,
+        brief: {
+          source: "MOCK", summary: analysis.summary, passed: passedIds.length, total: requirements.length,
+          requirements: requirements.map(({ id, text }, index) => {
+            const result = analysis.requirements[index]!;
+            return { id, text, passed: result.passed, second: result.second, evidence: result.evidence, framePath: null };
+          }),
+        },
         snapshots,
       });
     }
@@ -695,6 +700,7 @@ export async function runDemoSeed({ now = new Date(), storageDir = DEFAULT_STORA
       standId: stands.get(o.sponsorKey)!,
       filePath: path.relative(path.resolve(storageDir, ".."), filePath),
       status: "PROCESSED",
+      source: "MOCK",
       entries,
     });
   }
@@ -710,24 +716,26 @@ export async function runDemoSeed({ now = new Date(), storageDir = DEFAULT_STORA
       const snap = [...p.snapshots].reverse().find((s) => s.capturedAt <= at);
       if (!snap) continue;
       const sentimentPositive = 0.7 + rnd.next() * 0.2;
-      const scoreResult = computeScore({
-        requirementsPassed: p.passed,
-        requirementsTotal: p.total,
-        views: snap.views,
-        expectedViews: p.deliverable.expectedViews,
-        likes: snap.likes,
-        comments: snap.comments,
-        shares: snap.shares,
-        saves: snap.saves,
-        cost: p.deliverable.fee,
-        cpm: p.campaign.cpm,
-        sentimentPositive,
-      });
-      const ratio = adsComparisonRatio(snap.views, p.deliverable.fee, p.campaign.cpm);
       const timeShare = snap.views / p.deliverable.viewsNow!;
       const isIulia = p.campaign.key === "cartofiseria-festival" && p.deliverable.creator === "iulia";
       const codeSales = salesUploads[0]!.entries.filter((e) => e.discountCode === "BEACH20");
-
+      const data = calculateReport({
+        campaign: { title: p.campaign.title, product: p.campaign.product },
+        creator: { name: CREATORS.find(({ key }) => key === p.deliverable.creator)!.name },
+        platform: p.deliverable.platform, postedAt: p.postedAt, postUrl: p.postUrl, asOf: at, generatedAt: at,
+        snapshot: { ...snap, source: "MOCK", sentimentPositive },
+        history: p.snapshots.filter(({ capturedAt }) => capturedAt <= at)
+          .map(({ capturedAt, views }) => ({ capturedAt, views, source: "MOCK" })),
+        expectedViews: p.deliverable.expectedViews, fee: p.deliverable.fee,
+        adsBudget: p.deliverable.fee, cpm: p.campaign.cpm, brief: p.brief,
+        tracking: { code: p.linkCode, clicks: Math.round((p.deliverable.clicksNow ?? 0) * timeShare),
+          discountCode: p.campaign.discountCode, observedAt: at, source: "MOCK" },
+        sales: isIulia ? { source: "MOCK",
+          codeUses: codeSales.reduce((sum, entry) => sum + entry.quantity, 0),
+          codeRevenue: codeSales.reduce((sum, entry) => sum + entry.amount, 0) } : null,
+        trafficEffect: isIulia ? { ...iuliaEffect, source: "SIMULATOR" } : null,
+        mediaPaths: { video: null },
+      });
       await ReportModel.create({
         type: "CAMPAIGN",
         campaignId: p.campaignId,
@@ -736,43 +744,14 @@ export async function runDemoSeed({ now = new Date(), storageDir = DEFAULT_STORA
         festivalId: festival._id,
         milestone,
         status: "READY",
-        score: scoreResult.score,
+        score: data.score.score,
         createdAt: at,
-        data: {
-          generatedBy: "seed",
-          source: "MOCK",
-          capturedAt: snap.capturedAt,
-          postedAt: p.postedAt,
-          platform: p.deliverable.platform,
-          metrics: { views: snap.views, likes: snap.likes, comments: snap.comments, shares: snap.shares, saves: snap.saves },
-          unavailable: snap.saves === null ? ["saves"] : [],
-          expectedViews: p.deliverable.expectedViews,
-          fee: p.deliverable.fee,
-          cpm: p.campaign.cpm,
-          ads: {
-            adViews: adViewsEquivalent(p.deliverable.fee, p.campaign.cpm),
-            ratio,
-            label: ratio === null ? null : formatMultiplier(ratio),
-          },
-          brief: { passed: p.passed, total: p.total },
-          sentiment: { positive: Math.round(sentimentPositive * 100) / 100, source: "MOCK" },
-          tracking: { clicks: Math.round((p.deliverable.clicksNow ?? 0) * timeShare), discountCode: p.campaign.discountCode },
-          ...(isIulia
-            ? {
-                sales: {
-                  source: "MOCK",
-                  codeUses: codeSales.reduce((s, e) => s + e.quantity, 0),
-                  codeRevenue: codeSales.reduce((s, e) => s + e.amount, 0),
-                },
-                trafficEffect: iuliaEffect,
-              }
-            : {}),
-          score: scoreResult,
-        },
+        scheduledFor: at,
+        data: { ...data, generatedBy: "seed", narrative: templateNarrative(data) },
       });
       reportCount++;
       const list = creatorScores.get(String(p.creatorId)) ?? [];
-      list.push(scoreResult.score ?? 0);
+      list.push(data.score.score ?? 0);
       creatorScores.set(String(p.creatorId), list);
     }
   }

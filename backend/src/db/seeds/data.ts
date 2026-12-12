@@ -1,3 +1,4 @@
+import type { VideoBrief } from "../../modules/ai/ai.types.js";
 import type { Platform } from "../../core/db/enums.js";
 
 /** Toate conturile de demo au emailuri pe acest domeniu; seed-ul le șterge și le recreează. */
@@ -5,6 +6,12 @@ export const DEMO_DOMAIN = "demo.brandscope.ro";
 export const DEMO_PASSWORD = "demo1234";
 /** Codul de acces al festivalului de demo (în realitate se generează aleator cu create-festival). */
 export const DEMO_FESTIVAL_CODE = "BEACH-DEMO-2026";
+
+export const DEMO_VIDEO_BRIEF: VideoBrief = [
+  { id: "r1", text: "Spune numele Cartofiseria", type: "SPOKEN" },
+  { id: "r2", text: "Arată standul Cartofiseria de la festival", type: "VISUAL" },
+  { id: "r3", text: "Spune sau arată codul FINAL15", type: "DISCOUNT_CODE" },
+];
 
 export const demoEmail = (local: string) => `${local}@${DEMO_DOMAIN}`;
 

@@ -18,6 +18,7 @@ const metricSnapshotSchema = new Schema(
     comments: counter,
     shares: counter,
     saves: counter,
+    sentimentPositive: { type: Number, min: 0, max: 1, default: null },
     source: { type: String, enum: DATA_SOURCES, required: true },
   },
   { collection: "metricSnapshots", timestamps: { createdAt: true, updatedAt: false } },

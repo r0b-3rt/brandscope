@@ -27,7 +27,7 @@ export function getRedis(): Redis {
 
 export async function connectRedis(): Promise<void> {
   if (!redisEnabled) {
-    logger.info("Redis dezactivat (REDIS_URL gol). Joburile în fundal vor cere Redis mai târziu.");
+    logger.info("Redis dezactivat (REDIS_URL gol). Analiza video este indisponibilă.");
     return;
   }
   const redis = getRedis();

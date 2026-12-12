@@ -1,4 +1,5 @@
 import { type HydratedDocument, type InferSchemaType, Schema, model } from "mongoose";
+import { DATA_SOURCES } from "../../core/db/enums.js";
 import { countValidator } from "../../core/db/fields.js";
 
 /** Link scurt /r/:code. Redirecționează doar spre targetUrl salvat aici. */
@@ -9,6 +10,7 @@ const trackingLinkSchema = new Schema(
     creatorId: { type: Schema.Types.ObjectId, ref: "Organization", required: true },
     targetUrl: { type: String, required: true, maxlength: 2000, match: /^https?:\/\// },
     discountCode: { type: String, trim: true, uppercase: true, default: null },
+    source: { type: String, enum: DATA_SOURCES, default: "REAL" },
     clicks: { type: Number, required: true, default: 0, validate: countValidator },
   },
   { collection: "trackingLinks", timestamps: true },

@@ -24,6 +24,7 @@ const salesUploadSchema = new Schema(
     filePath: { type: String, required: true },
     status: { type: String, enum: SALES_UPLOAD_STATUSES, required: true, default: "PENDING" },
     error: { type: String, default: null },
+    source: { type: String, enum: ["MANUAL", "MOCK"], default: "MANUAL" },
     entries: { type: [salesEntrySchema], default: [] },
   },
   { collection: "salesUploads", timestamps: true },
