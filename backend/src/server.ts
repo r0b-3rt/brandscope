@@ -6,10 +6,12 @@ import { logger } from "./config/logger.js";
 import { connectRedis, disconnectRedis } from "./config/redis.js";
 import { startReportWorker } from "./jobs/queues/report.queue.js";
 import { startVideoAnalysisWorker } from "./jobs/workers/index.js";
+import { attachRealtime, closeRealtime } from "./realtime/socket.js";
 
 async function main() {
   const app = createApp();
   const server = createServer(app);
+  attachRealtime(server);
 
   // Pornim chiar dacă bazele lipsesc: /api/health arată ce nu merge, iar Mongo/Redis se reconectează singure.
   await Promise.all([
@@ -33,6 +35,7 @@ async function main() {
     if (closing) return;
     closing = true;
     logger.info({ signal }, "Oprire...");
+    await closeRealtime();
     server.close();
     await Promise.allSettled([videoWorker?.close(), reportWorker?.close()]);
     await Promise.allSettled([disconnectDatabase(), disconnectRedis()]);

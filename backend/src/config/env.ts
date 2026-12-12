@@ -30,8 +30,18 @@ export const envSchema = z.object({
   SMTP_USER: optionalString,
   SMTP_PASS: optionalString,
   MAIL_FROM: z.string().default("BrandScope <no-reply@brandscope.local>"),
+  /** Verifică parolele noi în Have I Been Pwned (trimite doar 5 caractere din SHA-1). */
+  PASSWORD_BREACH_CHECK: z.preprocess(
+    (v) => (typeof v === "string" ? ["1", "true", "on", "yes"].includes(v.trim().toLowerCase()) : v),
+    z.boolean().default(false),
+  ),
 
   STORAGE_DIR: optionalString,
+  /** Pagina pe care Playwright o transformă în PDF. `{id}` și `{token}` se înlocuiesc.
+   *  Gol = pagina minimă servită de backend (`/api/print/reports/{id}?token={token}`). */
+  PDF_PRINT_URL: optionalString,
+  /** Chromium folosit pentru PDF. Gol = căutat automat (Playwright, apoi sistem). */
+  PLAYWRIGHT_CHROMIUM_PATH: optionalString,
   GEMINI_API_KEY: optionalString,
   GEMINI_MODEL: optionalString,
 
@@ -61,6 +71,11 @@ export function parseEnv(source: NodeJS.ProcessEnv): Env {
   const env = result.data;
   if (env.NODE_ENV === "production" && env.JWT_SECRET === env.TOKEN_ENCRYPTION_KEY) {
     throw new EnvError(["JWT_SECRET și TOKEN_ENCRYPTION_KEY trebuie să fie diferite"]);
+  }
+  // În producție emailurile (confirmare, resetare parolă) trebuie să plece de-adevăratelea,
+  // altfel linkurile ar ajunge în loguri.
+  if (env.NODE_ENV === "production" && !env.SMTP_HOST) {
+    throw new EnvError(["SMTP_HOST e obligatoriu în producție (emailurile de confirmare și resetare)"]);
   }
   return env;
 }

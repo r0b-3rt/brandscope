@@ -7,3 +7,7 @@ export const createReportSchema = z.object({
 });
 
 export type CreateReport = z.infer<typeof createReportSchema>;
+
+export const historyQuerySchema = z.object({ campaignId: objectIdSchema.optional() });
+
+export const printQuerySchema = z.object({ token: z.string().min(20).max(1000) });

@@ -1,20 +1,58 @@
 import { Router } from "express";
 import { authenticate } from "../../core/middleware/authenticate.js";
-import { loginLimiter, resendLimiter, signupLimiter } from "../../core/middleware/rateLimiter.js";
+import {
+  changePasswordLimiter,
+  emailAddressLimiter,
+  emailIpLimiter,
+  loginAccountLimiter,
+  loginIpLimiter,
+  signupLimiter,
+  tokenLimiter,
+} from "../../core/middleware/rateLimiter.js";
 import { validate } from "../../core/middleware/validate.js";
 import * as controller from "./auth.controller.js";
-import { loginSchema, resendVerificationSchema, signupSchema, verifyEmailSchema } from "./auth.schema.js";
+import {
+  changePasswordSchema,
+  emailOnlySchema,
+  loginSchema,
+  resetPasswordSchema,
+  signupSchema,
+  tokenSchema,
+} from "./auth.schema.js";
 
 export const authRouter = Router();
 
-authRouter.post("/signup", signupLimiter, validate({ body: signupSchema }), controller.signup);
-authRouter.post("/verify-email", validate({ body: verifyEmailSchema }), controller.verifyEmail);
+// Cont nou și confirmarea emailului
+authRouter.post("/signup", signupLimiter, emailAddressLimiter, validate({ body: signupSchema }), controller.signup);
+authRouter.post("/verify-email", tokenLimiter, validate({ body: tokenSchema }), controller.verifyEmail);
 authRouter.post(
   "/resend-verification",
-  resendLimiter,
-  validate({ body: resendVerificationSchema }),
+  emailIpLimiter,
+  emailAddressLimiter,
+  validate({ body: emailOnlySchema }),
   controller.resendVerification,
 );
-authRouter.post("/login", loginLimiter, validate({ body: loginSchema }), controller.login);
+
+// Sesiune
+authRouter.post("/login", loginIpLimiter, loginAccountLimiter, validate({ body: loginSchema }), controller.login);
 authRouter.post("/logout", controller.logout);
+authRouter.post("/logout-all", authenticate, controller.logoutAll);
 authRouter.get("/me", authenticate, controller.me);
+
+// Parola
+authRouter.post(
+  "/forgot-password",
+  emailIpLimiter,
+  emailAddressLimiter,
+  validate({ body: emailOnlySchema }),
+  controller.forgotPassword,
+);
+authRouter.post("/reset-password/check", tokenLimiter, validate({ body: tokenSchema }), controller.checkResetToken);
+authRouter.post("/reset-password", tokenLimiter, validate({ body: resetPasswordSchema }), controller.resetPassword);
+authRouter.post(
+  "/change-password",
+  authenticate,
+  changePasswordLimiter,
+  validate({ body: changePasswordSchema }),
+  controller.changePassword,
+);

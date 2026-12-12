@@ -1,9 +1,14 @@
 import { type HydratedDocument, type InferSchemaType, Schema, model } from "mongoose";
 
-/** Link de verificare email: 24 h, o singură folosire (se șterge la folosire). Doar hash-ul se salvează. */
+/** Pentru ce e linkul din email. Fiecare are durata lui (vezi auth.service.ts). */
+export const EMAIL_TOKEN_PURPOSES = ["VERIFY_EMAIL", "RESET_PASSWORD"] as const;
+export type EmailTokenPurpose = (typeof EMAIL_TOKEN_PURPOSES)[number];
+
+/** Link trimis pe email: o singură folosire (se șterge la folosire). Doar hash-ul se salvează. */
 const emailTokenSchema = new Schema(
   {
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    purpose: { type: String, enum: EMAIL_TOKEN_PURPOSES, required: true, default: "VERIFY_EMAIL" },
     tokenHash: { type: String, required: true, unique: true },
     expiresAt: { type: Date, required: true },
   },

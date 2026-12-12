@@ -97,3 +97,52 @@ export function reportMediaPath(report: ReportRecord, requirementId?: string) {
   if (!path) throw notFound("Fișierul raportului nu există.");
   return path;
 }
+
+/** Raport gata, căutat fără organizație (doar pentru pagina de print, după verificarea tokenului). */
+export async function getReportForPrint(id: string) {
+  const report = await ReportModel.findOne({ _id: id, status: "READY" }).lean();
+  if (!report) throw notFound("Raportul nu există.");
+  return report;
+}
+
+type HistoryData = {
+  campaign?: { title?: string };
+  creator?: { name?: string };
+  platform?: string;
+  postedAt?: Date;
+  source?: string;
+  metrics?: { views?: number | null };
+  ads?: { label?: string | null };
+};
+
+/** Istoricul sponsorului: toate rapoartele gata, din toate campaniile, cele mai noi primele. */
+export async function listHistory(brandId: string, pagination: Pagination, campaignId?: string) {
+  const filter = { type: "CAMPAIGN", brandId, status: "READY", ...(campaignId ? { campaignId } : {}) };
+  const [results, total] = await Promise.all([
+    ReportModel.find(filter)
+      .select("campaignId submissionId milestone status error score scheduledFor createdAt pdfPath data.campaign data.creator data.platform data.postedAt data.source data.metrics.views data.ads.label")
+      .sort({ createdAt: -1, _id: -1 })
+      .skip(toSkip(pagination))
+      .limit(pagination.limit)
+      .lean(),
+    ReportModel.countDocuments(filter),
+  ]);
+  return {
+    data: results.map((report) => {
+      const d = (report.data ?? {}) as HistoryData;
+      return {
+        ...reportSummary(report),
+        campaignTitle: d.campaign?.title ?? null,
+        creatorName: d.creator?.name ?? null,
+        platform: d.platform ?? null,
+        postedAt: d.postedAt ?? null,
+        views: d.metrics?.views ?? null,
+        adsLabel: d.ads?.label ?? null,
+        source: d.source ?? null,
+        pdfUrl: `/api/sponsor/reports/${report._id}/pdf`,
+        pdfReady: Boolean(report.pdfPath),
+      };
+    }),
+    meta: pageMeta(pagination, total),
+  };
+}

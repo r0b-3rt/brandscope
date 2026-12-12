@@ -51,7 +51,9 @@ describe("nume colecții", () => {
         "metricSnapshots",
         "memberships",
         "organizations",
+        "rateLimits",
         "reports",
+        "revokedSessions",
         "salesUploads",
         "sensorCounts",
         "stands",
@@ -64,11 +66,11 @@ describe("nume colecții", () => {
 });
 
 describe("validări", () => {
-  it("user: email normalizat, valori implicite pentru blocare", () => {
+  it("user: email normalizat, valori implicite pentru sesiuni", () => {
     const u = new UserModel({ email: "  Ana@Exemplu.RO ", passwordHash: "x" });
     expect(errorsOf(u)).toEqual({});
     expect(u.email).toBe("ana@exemplu.ro");
-    expect(u.failedLogins).toBe(0);
+    expect(u.sessionVersion).toBe(0);
     expect(u.emailVerified).toBe(false);
   });
 

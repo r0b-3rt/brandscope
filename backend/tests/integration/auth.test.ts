@@ -1,3 +1,6 @@
+import bcrypt from "bcryptjs";
+import cookieParser from "cookie-parser";
+import express from "express";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../src/app.js";
@@ -6,222 +9,387 @@ import { authenticate } from "../../src/core/middleware/authenticate.js";
 import { authorize, requireOwner, requireStats } from "../../src/core/middleware/authorize.js";
 import { errorHandler } from "../../src/core/middleware/errorHandler.js";
 import { createRateLimiter } from "../../src/core/middleware/rateLimiter.js";
+import { MongoRateLimitStore, RateLimitModel } from "../../src/core/middleware/rateLimitStore.js";
 import { signSession } from "../../src/core/utils/jwt.js";
-import { sendVerificationEmail } from "../../src/integrations/email/mailer.js";
+import {
+  sendAccountExistsEmail,
+  sendPasswordChangedEmail,
+  sendPasswordResetEmail,
+  sendVerificationEmail,
+} from "../../src/integrations/email/mailer.js";
 import { ContactMessageModel, EmailTokenModel, UserModel } from "../../src/models/index.js";
+import { maskEmail } from "../../src/modules/auth/auth.service.js";
 import {
   addFestivalMember,
   createFestivalAccount,
 } from "../../src/modules/organizations/festivalAccounts.service.js";
 import { connectTestDb, dropTestDb, mongoAvailable } from "../helpers/mongo.js";
-import express from "express";
-import cookieParser from "cookie-parser";
 
 vi.mock("../../src/integrations/email/mailer.js", () => ({
   smtpConfigured: false,
+  sendInBackground: (task: Promise<void>) => void task.catch(() => undefined),
   sendVerificationEmail: vi.fn(async () => undefined),
+  sendPasswordResetEmail: vi.fn(async () => undefined),
+  sendPasswordChangedEmail: vi.fn(async () => undefined),
+  sendAccountExistsEmail: vi.fn(async () => undefined),
 }));
 
 const available = await mongoAvailable();
 const app = createApp();
 
-function lastVerificationToken(): string {
-  const calls = vi.mocked(sendVerificationEmail).mock.calls;
-  const link = calls.at(-1)?.[2];
+function tokenFrom(link: string | undefined): string {
   if (!link) throw new Error("Nu s-a trimis niciun link");
   return new URL(link).searchParams.get("token")!;
 }
+const lastVerificationToken = () => tokenFrom(vi.mocked(sendVerificationEmail).mock.calls.at(-1)?.[2]);
+const lastResetToken = () => tokenFrom(vi.mocked(sendPasswordResetEmail).mock.calls.at(-1)?.[1]);
 
 function sessionCookie(res: request.Response): string {
   const raw = res.headers["set-cookie"] as unknown as string[] | undefined;
-  const cookie = raw?.find((c) => c.startsWith(`${AUTH_COOKIE}=`));
+  const cookie = raw?.find((c) => c.startsWith(`${AUTH_COOKIE}=`) && !c.startsWith(`${AUTH_COOKIE}=;`));
   if (!cookie) throw new Error("Lipsește cookie-ul de sesiune");
   return cookie.split(";")[0]!;
 }
 
+const me = (cookie: string) => request(app).get("/api/auth/me").set("Cookie", cookie);
+const login = (email: string, password: string) => request(app).post("/api/auth/login").send({ email, password });
+
 const sponsor = {
   email: "marketing@cartofiseria.ro",
-  password: "parola-sigura-123",
+  password: "cartofi-prajiti-2026",
   type: "BRAND",
   organizationName: "Cartofiseria",
   niche: "food",
 };
 
+/** Cont confirmat, gata de login. */
+async function verifiedAccount(email: string, password = "o-parola-buna-77") {
+  const before = vi.mocked(sendVerificationEmail).mock.calls.length;
+  await request(app).post("/api/auth/signup").send({ ...sponsor, email, password });
+  await vi.waitFor(() => expect(vi.mocked(sendVerificationEmail).mock.calls.length).toBe(before + 1));
+  await request(app).post("/api/auth/verify-email").send({ token: lastVerificationToken() });
+  return { email, password };
+}
+
 describe.runIf(available)("auth", () => {
   beforeAll(() => connectTestDb("auth"));
   afterAll(() => dropTestDb());
-  beforeEach(() => vi.mocked(sendVerificationEmail).mockClear());
+  beforeEach(() => vi.clearAllMocks());
 
-  it("sign-up → login refuzat până la confirmare → verificare → me", async () => {
-    const signup = await request(app).post("/api/auth/signup").send(sponsor);
-    expect(signup.status).toBe(201);
-    expect(sendVerificationEmail).toHaveBeenCalledOnce();
-    const user = await UserModel.findOne({ email: sponsor.email });
-    expect(user?.emailVerified).toBe(false);
+  describe("sign-up și confirmarea emailului", () => {
+    it("sign-up → login refuzat până la confirmare → verificare → me", async () => {
+      const signup = await request(app).post("/api/auth/signup").send(sponsor);
+      expect(signup.status).toBe(201);
+      await vi.waitFor(() => expect(sendVerificationEmail).toHaveBeenCalledOnce());
+      const user = await UserModel.findOne({ email: sponsor.email }).select("+passwordHash");
+      expect(user?.emailVerified).toBe(false);
+      expect(bcrypt.getRounds(user!.passwordHash)).toBe(12);
 
-    const early = await request(app).post("/api/auth/login").send({ email: sponsor.email, password: sponsor.password });
-    expect(early.status).toBe(403);
-    expect(early.body.error.code).toBe("EMAIL_NOT_VERIFIED");
+      const early = await login(sponsor.email, sponsor.password);
+      expect(early.status).toBe(403);
+      expect(early.body.error.code).toBe("EMAIL_NOT_VERIFIED");
 
-    // Tokenul e salvat doar ca hash.
-    const token = lastVerificationToken();
-    const stored = await EmailTokenModel.findOne({ userId: user!._id });
-    expect(stored?.tokenHash).not.toBe(token);
+      // Tokenul e salvat doar ca hash.
+      const token = lastVerificationToken();
+      const stored = await EmailTokenModel.findOne({ userId: user!._id });
+      expect(stored?.purpose).toBe("VERIFY_EMAIL");
+      expect(stored?.tokenHash).not.toBe(token);
 
-    const verify = await request(app).post("/api/auth/verify-email").send({ token });
-    expect(verify.status).toBe(200);
-    expect(verify.body.data.organization).toMatchObject({ type: "BRAND", name: "Cartofiseria", niche: "food" });
-    const cookie = sessionCookie(verify);
-    expect(verify.headers["set-cookie"]![0]).toMatch(/HttpOnly/i);
-    expect(verify.headers["set-cookie"]![0]).toMatch(/SameSite=Lax/i);
+      const verify = await request(app).post("/api/auth/verify-email").send({ token });
+      expect(verify.status).toBe(200);
+      expect(verify.body.data.organization).toMatchObject({ type: "BRAND", name: "Cartofiseria", niche: "food" });
+      const cookie = sessionCookie(verify);
+      expect(verify.headers["set-cookie"]![0]).toMatch(/HttpOnly/i);
+      expect(verify.headers["set-cookie"]![0]).toMatch(/SameSite=Lax/i);
 
-    // Linkul se poate folosi o singură dată.
-    const again = await request(app).post("/api/auth/verify-email").send({ token });
-    expect(again.status).toBe(400);
+      // Linkul se poate folosi o singură dată.
+      const again = await request(app).post("/api/auth/verify-email").send({ token });
+      expect(again.status).toBe(400);
+      expect(again.body.error.code).toBe("INVALID_TOKEN");
 
-    const me = await request(app).get("/api/auth/me").set("Cookie", cookie);
-    expect(me.status).toBe(200);
-    expect(me.body.data).toMatchObject({ user: { email: sponsor.email }, role: "OWNER", canViewStats: true });
-    expect(JSON.stringify(me.body)).not.toContain("passwordHash");
+      const profile = await me(cookie);
+      expect(profile.status).toBe(200);
+      expect(profile.body.data).toMatchObject({ user: { email: sponsor.email }, role: "OWNER", canViewStats: true });
+      expect(JSON.stringify(profile.body)).not.toContain("passwordHash");
+    });
+
+    it("email existent: același răspuns, fără cont nou; contul confirmat primește „Ai deja cont”", async () => {
+      const fresh = await request(app).post("/api/auth/signup").send({ ...sponsor, email: "nou@firma.ro" });
+      const dup = await request(app)
+        .post("/api/auth/signup")
+        .send({ ...sponsor, email: "MARKETING@Cartofiseria.ro", organizationName: "Altă firmă" });
+      expect(dup.status).toBe(201);
+      expect(dup.body).toEqual(fresh.body);
+      expect(await UserModel.countDocuments({ email: sponsor.email })).toBe(1);
+      await vi.waitFor(() => expect(sendAccountExistsEmail).toHaveBeenCalledOnce());
+      expect(vi.mocked(sendAccountExistsEmail).mock.calls[0]![0]).toBe(sponsor.email);
+    });
+
+    it("email existent, dar neconfirmat: primește un link nou de confirmare", async () => {
+      await request(app).post("/api/auth/signup").send({ ...sponsor, email: "neconfirmat@firma.ro" });
+      await vi.waitFor(() => expect(sendVerificationEmail).toHaveBeenCalledOnce());
+      const first = lastVerificationToken();
+
+      await request(app).post("/api/auth/signup").send({ ...sponsor, email: "neconfirmat@firma.ro" });
+      await vi.waitFor(() => expect(sendVerificationEmail).toHaveBeenCalledTimes(2));
+      expect(sendAccountExistsEmail).not.toHaveBeenCalled();
+      expect((await request(app).post("/api/auth/verify-email").send({ token: first })).status).toBe(400);
+      expect((await request(app).post("/api/auth/verify-email").send({ token: lastVerificationToken() })).status).toBe(200);
+    });
+
+    it("validare: tip FESTIVAL refuzat, parolă scurtă, parolă comună, parolă cu emailul", async () => {
+      const res = await request(app)
+        .post("/api/auth/signup")
+        .send({ ...sponsor, email: "x@y.ro", type: "FESTIVAL", password: "scurt" });
+      expect(res.status).toBe(400);
+      const paths = res.body.error.details.map((d: { path: string }) => d.path);
+      expect(paths).toEqual(expect.arrayContaining(["type", "password"]));
+
+      const common = await request(app).post("/api/auth/signup").send({ ...sponsor, email: "a@b.ro", password: "1234567890" });
+      expect(common.status).toBe(400);
+
+      const withEmail = await request(app)
+        .post("/api/auth/signup")
+        .send({ ...sponsor, email: "ionescu@firma.ro", password: "ionescu-2026!" });
+      expect(withEmail.status).toBe(400);
+      expect(withEmail.body.error.details[0]).toMatchObject({ path: "password" });
+
+      // 72 de octeți: cu diacritice, 40 de caractere depășesc limita.
+      const tooLong = await request(app).post("/api/auth/signup").send({ ...sponsor, email: "c@d.ro", password: "ă".repeat(40) });
+      expect(tooLong.status).toBe(400);
+      expect(await UserModel.countDocuments({ email: { $in: ["a@b.ro", "ionescu@firma.ro", "c@d.ro", "x@y.ro"] } })).toBe(0);
+    });
+
+    it("retrimitere: răspuns identic; trimite doar pentru conturi neconfirmate", async () => {
+      await request(app)
+        .post("/api/auth/signup")
+        .send({ ...sponsor, email: "iulia@scs.ro", type: "CREATOR", organizationName: "Iulia SCS" });
+      await vi.waitFor(() => expect(sendVerificationEmail).toHaveBeenCalledOnce());
+      const first = lastVerificationToken();
+
+      const resend = await request(app).post("/api/auth/resend-verification").send({ email: "iulia@scs.ro" });
+      const unknown = await request(app).post("/api/auth/resend-verification").send({ email: "nimeni@x.ro" });
+      const verified = await request(app).post("/api/auth/resend-verification").send({ email: sponsor.email });
+      expect(resend.body).toEqual(unknown.body);
+      expect(verified.body).toEqual(unknown.body);
+      await vi.waitFor(() => expect(sendVerificationEmail).toHaveBeenCalledTimes(2)); // sign-up + o retrimitere
+
+      expect((await request(app).post("/api/auth/verify-email").send({ token: first })).status).toBe(400);
+      const ok = await request(app).post("/api/auth/verify-email").send({ token: lastVerificationToken() });
+      expect(ok.status).toBe(200);
+      expect(ok.body.data.organization.type).toBe("CREATOR");
+    });
+
+    it("link expirat → 400 INVALID_TOKEN", async () => {
+      await request(app).post("/api/auth/signup").send({ ...sponsor, email: "expirat@x.ro" });
+      await vi.waitFor(() => expect(sendVerificationEmail).toHaveBeenCalledOnce());
+      await EmailTokenModel.updateMany({}, { expiresAt: new Date(Date.now() - 1000) });
+      const res = await request(app).post("/api/auth/verify-email").send({ token: lastVerificationToken() });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe("INVALID_TOKEN");
+    });
   });
 
-  it("emailul se compară fără litere mari/mici; email dublat → 409", async () => {
-    const dup = await request(app)
-      .post("/api/auth/signup")
-      .send({ ...sponsor, email: "MARKETING@Cartofiseria.ro" });
-    expect(dup.status).toBe(409);
+  describe("login și sesiuni", () => {
+    it("login (email cu litere mari) + logout: tokenul vechi nu mai merge nici copiat", async () => {
+      const res = await login(sponsor.email.toUpperCase(), sponsor.password);
+      expect(res.status).toBe(200);
+      const cookie = sessionCookie(res);
+      const bearer = `Bearer ${cookie.split("=")[1]}`;
+      expect((await request(app).get("/api/auth/me").set("Authorization", bearer)).status).toBe(200);
+
+      const logout = await request(app).post("/api/auth/logout").set("Cookie", cookie);
+      expect(logout.status).toBe(200);
+      expect(String(logout.headers["set-cookie"])).toMatch(new RegExp(`${AUTH_COOKIE}=;`));
+      expect((await me(cookie)).status).toBe(401);
+      expect((await request(app).get("/api/auth/me").set("Authorization", bearer)).status).toBe(401);
+    });
+
+    it("logout-all: închide sesiunile de pe toate dispozitivele", async () => {
+      const laptop = sessionCookie(await login(sponsor.email, sponsor.password));
+      const phone = sessionCookie(await login(sponsor.email, sponsor.password));
+      expect((await request(app).post("/api/auth/logout-all").set("Cookie", laptop)).status).toBe(200);
+      expect((await me(laptop)).status).toBe(401);
+      expect((await me(phone)).status).toBe(401);
+      expect((await login(sponsor.email, sponsor.password)).status).toBe(200);
+    });
+
+    it("me fără sesiune sau cu token falsificat → 401", async () => {
+      expect((await request(app).get("/api/auth/me")).status).toBe(401);
+      const forged = await request(app).get("/api/auth/me").set("Cookie", `${AUTH_COOKIE}=abc.def.ghi`);
+      expect(forged.status).toBe(401);
+      expect(forged.body.error.code).toBe("UNAUTHORIZED");
+    });
+
+    it("parole greșite nu blochează contul (altfel oricine l-ar putea bloca)", async () => {
+      for (let i = 0; i < 7; i++) expect((await login(sponsor.email, "gresita-gresita")).status).toBe(401);
+      expect((await login(sponsor.email, sponsor.password)).status).toBe(200);
+    });
+
+    it("email inexistent → același 401 ca la parolă greșită", async () => {
+      const unknown = await login("nimeni@x.ro", "orice-parola");
+      const wrong = await login(sponsor.email, "orice-parola");
+      expect(unknown.status).toBe(401);
+      expect(unknown.body).toEqual(wrong.body);
+    });
+
+    it("hash vechi (cost 10) e refăcut automat la login", async () => {
+      await UserModel.updateOne({ email: sponsor.email }, { passwordHash: bcrypt.hashSync(sponsor.password, 10) });
+      expect((await login(sponsor.email, sponsor.password)).status).toBe(200);
+      const user = await UserModel.findOne({ email: sponsor.email }).select("+passwordHash");
+      expect(bcrypt.getRounds(user!.passwordHash)).toBe(12);
+    });
   });
 
-  it("validare: tip FESTIVAL refuzat la sign-up, parolă scurtă", async () => {
-    const res = await request(app)
-      .post("/api/auth/signup")
-      .send({ ...sponsor, email: "x@y.ro", type: "FESTIVAL", password: "scurt" });
-    expect(res.status).toBe(400);
-    const paths = res.body.error.details.map((d: { path: string }) => d.path);
-    expect(paths).toEqual(expect.arrayContaining(["type", "password"]));
+  describe("am uitat parola", () => {
+    it("răspuns identic pentru email existent și inexistent; email doar pentru cel existent", async () => {
+      const known = await request(app).post("/api/auth/forgot-password").send({ email: sponsor.email });
+      const unknown = await request(app).post("/api/auth/forgot-password").send({ email: "nimeni@x.ro" });
+      expect(known.status).toBe(200);
+      expect(known.body).toEqual(unknown.body);
+      await vi.waitFor(() => expect(sendPasswordResetEmail).toHaveBeenCalledOnce());
+      expect(vi.mocked(sendPasswordResetEmail).mock.calls[0]![0]).toBe(sponsor.email);
+      expect(vi.mocked(sendPasswordResetEmail).mock.calls[0]![1]).toContain("/reset-password?token=");
+    });
+
+    it("flux complet: verificare link → parolă slabă refuzată → resetare → sesiunile vechi închise", async () => {
+      const oldSession = sessionCookie(await login(sponsor.email, sponsor.password));
+      await request(app).post("/api/auth/forgot-password").send({ email: sponsor.email });
+      await vi.waitFor(() => expect(sendPasswordResetEmail).toHaveBeenCalledOnce());
+      const token = lastResetToken();
+
+      const check = await request(app).post("/api/auth/reset-password/check").send({ token });
+      expect(check.status).toBe(200);
+      expect(check.body.data.email).toBe(maskEmail(sponsor.email));
+
+      // Parola slabă nu consumă linkul.
+      const weak = await request(app).post("/api/auth/reset-password").send({ token, password: "scurta" });
+      expect(weak.status).toBe(400);
+
+      const newPassword = "cartofi-noi-si-crocanti";
+      const reset = await request(app).post("/api/auth/reset-password").send({ token, password: newPassword });
+      expect(reset.status).toBe(200);
+      expect(reset.body.data.user.email).toBe(sponsor.email);
+      expect((await me(sessionCookie(reset))).status).toBe(200);
+      expect((await me(oldSession)).status).toBe(401);
+      await vi.waitFor(() => expect(sendPasswordChangedEmail).toHaveBeenCalledOnce());
+
+      expect((await login(sponsor.email, sponsor.password)).status).toBe(401);
+      expect((await login(sponsor.email, newPassword)).status).toBe(200);
+
+      const reuse = await request(app).post("/api/auth/reset-password").send({ token, password: "inca-o-parola-noua" });
+      expect(reuse.status).toBe(400);
+      expect(reuse.body.error.code).toBe("INVALID_TOKEN");
+      sponsor.password = newPassword;
+    });
+
+    it("link expirat sau cerut de două ori: doar ultimul merge", async () => {
+      await request(app).post("/api/auth/forgot-password").send({ email: sponsor.email });
+      await vi.waitFor(() => expect(sendPasswordResetEmail).toHaveBeenCalledTimes(1));
+      const first = lastResetToken();
+      await request(app).post("/api/auth/forgot-password").send({ email: sponsor.email });
+      await vi.waitFor(() => expect(sendPasswordResetEmail).toHaveBeenCalledTimes(2));
+      expect((await request(app).post("/api/auth/reset-password/check").send({ token: first })).status).toBe(400);
+
+      await EmailTokenModel.updateMany({ purpose: "RESET_PASSWORD" }, { expiresAt: new Date(Date.now() - 1000) });
+      const expired = await request(app).post("/api/auth/reset-password/check").send({ token: lastResetToken() });
+      expect(expired.status).toBe(400);
+    });
+
+    it("resetarea confirmă și emailul unui cont neconfirmat", async () => {
+      await request(app).post("/api/auth/signup").send({ ...sponsor, email: "uitat@firma.ro" });
+      await request(app).post("/api/auth/forgot-password").send({ email: "uitat@firma.ro" });
+      await vi.waitFor(() => expect(sendPasswordResetEmail).toHaveBeenCalledOnce());
+      const reset = await request(app)
+        .post("/api/auth/reset-password")
+        .send({ token: lastResetToken(), password: "alta-parola-buna-1" });
+      expect(reset.status).toBe(200);
+      expect((await UserModel.findOne({ email: "uitat@firma.ro" }))?.emailVerified).toBe(true);
+    });
   });
 
-  it("login + logout", async () => {
-    const login = await request(app)
-      .post("/api/auth/login")
-      .send({ email: sponsor.email.toUpperCase(), password: sponsor.password });
-    expect(login.status).toBe(200);
-    const logout = await request(app).post("/api/auth/logout").set("Cookie", sessionCookie(login));
-    expect(logout.status).toBe(200);
-    expect(String(logout.headers["set-cookie"])).toMatch(new RegExp(`${AUTH_COOKIE}=;`));
+  describe("schimbă parola", () => {
+    it("cere parola actuală; celelalte dispozitive ies din cont; cel curent rămâne logat", async () => {
+      const account = await verifiedAccount("schimb@firma.ro");
+      const current = sessionCookie(await login(account.email, account.password));
+      const other = sessionCookie(await login(account.email, account.password));
+
+      const wrong = await request(app)
+        .post("/api/auth/change-password")
+        .set("Cookie", current)
+        .send({ currentPassword: "nu-e-asta", newPassword: "parola-noua-buna-2" });
+      expect(wrong.status).toBe(400);
+      expect(wrong.body.error.details[0]).toMatchObject({ path: "currentPassword" });
+
+      const same = await request(app)
+        .post("/api/auth/change-password")
+        .set("Cookie", current)
+        .send({ currentPassword: account.password, newPassword: account.password });
+      expect(same.status).toBe(400);
+
+      const ok = await request(app)
+        .post("/api/auth/change-password")
+        .set("Cookie", current)
+        .send({ currentPassword: account.password, newPassword: "parola-noua-buna-2" });
+      expect(ok.status).toBe(200);
+      expect((await me(sessionCookie(ok))).status).toBe(200);
+      expect((await me(current)).status).toBe(401);
+      expect((await me(other)).status).toBe(401);
+      await vi.waitFor(() => expect(sendPasswordChangedEmail).toHaveBeenCalledOnce());
+      expect((await login(account.email, "parola-noua-buna-2")).status).toBe(200);
+    });
+
+    it("fără sesiune → 401", async () => {
+      const res = await request(app)
+        .post("/api/auth/change-password")
+        .send({ currentPassword: "x", newPassword: "parola-noua-buna-3" });
+      expect(res.status).toBe(401);
+    });
   });
 
-  it("me fără sesiune sau cu token falsificat → 401", async () => {
-    expect((await request(app).get("/api/auth/me")).status).toBe(401);
-    const forged = await request(app).get("/api/auth/me").set("Cookie", `${AUTH_COOKIE}=abc.def.ghi`);
-    expect(forged.status).toBe(401);
-    expect(forged.body.error.code).toBe("UNAUTHORIZED");
-  });
+  describe("festival și permisiuni", () => {
+    it("festival: cont din linia de comandă, login cu cod, coleg fără statistici", async () => {
+      const owner = await createFestivalAccount("Org@BeachPlease.ro", "Beach, Please!");
+      expect(owner.accessCode).toMatch(/^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/);
+      const stored = await UserModel.findOne({ email: "org@beachplease.ro" }).select("+passwordHash");
+      expect(stored?.passwordHash).not.toContain(owner.accessCode);
 
-  it("5 parole greșite → cont blocat 15 minute, chiar și cu parola corectă", async () => {
-    const wrong = { email: sponsor.email, password: "gresita-gresita" };
-    for (let i = 1; i <= 4; i++) {
-      expect((await request(app).post("/api/auth/login").send(wrong)).status).toBe(401);
-    }
-    const fifth = await request(app).post("/api/auth/login").send(wrong);
-    expect(fifth.status).toBe(423);
-    expect(fifth.body.error.code).toBe("ACCOUNT_LOCKED");
-    expect(fifth.body.error.message).toContain("15 minute");
+      const res = await login("org@beachplease.ro", owner.accessCode);
+      expect(res.status).toBe(200);
+      expect(res.body.data).toMatchObject({ organization: { type: "FESTIVAL" }, role: "OWNER" });
 
-    const correct = await request(app).post("/api/auth/login").send({ email: sponsor.email, password: sponsor.password });
-    expect(correct.status).toBe(423);
+      const member = await addFestivalMember("coleg@beachplease.ro", undefined, false);
+      expect(member.organizationId).toBe(owner.organizationId);
+      const memberLogin = await login("coleg@beachplease.ro", member.accessCode);
+      expect(memberLogin.body.data).toMatchObject({ role: "MEMBER", canViewStats: false });
 
-    // După expirare intră și contorul se resetează.
-    await UserModel.updateOne({ email: sponsor.email }, { lockedUntil: new Date(Date.now() - 1000) });
-    const after = await request(app).post("/api/auth/login").send({ email: sponsor.email, password: sponsor.password });
-    expect(after.status).toBe(200);
-    const user = await UserModel.findOne({ email: sponsor.email });
-    expect(user?.failedLogins).toBe(0);
-    expect(user?.lockedUntil).toBeNull();
-  });
+      await expect(createFestivalAccount("org@beachplease.ro", "Altul")).rejects.toThrow(/Există deja/);
+    });
 
-  it("email inexistent → același 401 ca la parolă greșită", async () => {
-    const res = await request(app).post("/api/auth/login").send({ email: "nimeni@x.ro", password: "orice-parola" });
-    expect(res.status).toBe(401);
-    expect(res.body.error.message).toBe("Email sau parolă greșită.");
-  });
+    it("authorize / requireOwner / requireStats: 403 pe tip sau rol greșit", async () => {
+      const guarded = express();
+      guarded.use(cookieParser());
+      guarded.get("/brand", authenticate, authorize("BRAND"), (_req, res) => void res.json({ data: "ok" }));
+      guarded.get("/festival", authenticate, authorize("FESTIVAL"), (_req, res) => void res.json({ data: "ok" }));
+      guarded.get("/owner", authenticate, requireOwner, (_req, res) => void res.json({ data: "ok" }));
+      guarded.get("/stats", authenticate, requireStats, (_req, res) => void res.json({ data: "ok" }));
+      guarded.use(errorHandler);
 
-  it("retrimitere: răspuns identic; trimite doar pentru conturi neconfirmate; linkul vechi nu mai merge", async () => {
-    await request(app)
-      .post("/api/auth/signup")
-      .send({ ...sponsor, email: "iulia@scs.ro", type: "CREATOR", organizationName: "Iulia SCS" });
-    const first = lastVerificationToken();
+      const brandCookie = sessionCookie(await login(sponsor.email, sponsor.password));
+      expect((await request(guarded).get("/brand").set("Cookie", brandCookie)).status).toBe(200);
+      expect((await request(guarded).get("/festival").set("Cookie", brandCookie)).status).toBe(403);
 
-    const resend = await request(app).post("/api/auth/resend-verification").send({ email: "iulia@scs.ro" });
-    const unknown = await request(app).post("/api/auth/resend-verification").send({ email: "nimeni@x.ro" });
-    const verified = await request(app).post("/api/auth/resend-verification").send({ email: sponsor.email });
-    expect(resend.body).toEqual(unknown.body);
-    expect(verified.body).toEqual(unknown.body);
-    expect(sendVerificationEmail).toHaveBeenCalledTimes(2); // sign-up + o retrimitere
+      const member = await addFestivalMember("coleg2@beachplease.ro", "Beach, Please!", false);
+      const memberCookie = sessionCookie(await login("coleg2@beachplease.ro", member.accessCode));
+      expect((await request(guarded).get("/festival").set("Cookie", memberCookie)).status).toBe(200);
+      expect((await request(guarded).get("/owner").set("Cookie", memberCookie)).status).toBe(403);
+      expect((await request(guarded).get("/stats").set("Cookie", memberCookie)).status).toBe(403);
 
-    expect((await request(app).post("/api/auth/verify-email").send({ token: first })).status).toBe(400);
-    const ok = await request(app).post("/api/auth/verify-email").send({ token: lastVerificationToken() });
-    expect(ok.status).toBe(200);
-    expect(ok.body.data.organization.type).toBe("CREATOR");
-  });
-
-  it("link expirat → 400", async () => {
-    await request(app).post("/api/auth/signup").send({ ...sponsor, email: "expirat@x.ro" });
-    const token = lastVerificationToken();
-    await EmailTokenModel.updateMany({}, { expiresAt: new Date(Date.now() - 1000) });
-    const res = await request(app).post("/api/auth/verify-email").send({ token });
-    expect(res.status).toBe(400);
-  });
-
-  it("festival: cont din linia de comandă, login cu cod, coleg fără statistici", async () => {
-    const owner = await createFestivalAccount("Org@BeachPlease.ro", "Beach, Please!");
-    expect(owner.accessCode).toMatch(/^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/);
-    const stored = await UserModel.findOne({ email: "org@beachplease.ro" }).select("+passwordHash");
-    expect(stored?.passwordHash).not.toContain(owner.accessCode);
-
-    const login = await request(app)
-      .post("/api/auth/login")
-      .send({ email: "org@beachplease.ro", password: owner.accessCode });
-    expect(login.status).toBe(200);
-    expect(login.body.data).toMatchObject({ organization: { type: "FESTIVAL" }, role: "OWNER" });
-
-    const member = await addFestivalMember("coleg@beachplease.ro", undefined, false);
-    expect(member.organizationId).toBe(owner.organizationId);
-    const memberLogin = await request(app)
-      .post("/api/auth/login")
-      .send({ email: "coleg@beachplease.ro", password: member.accessCode });
-    expect(memberLogin.body.data).toMatchObject({ role: "MEMBER", canViewStats: false });
-
-    await expect(createFestivalAccount("org@beachplease.ro", "Altul")).rejects.toThrow(/Există deja/);
-  });
-
-  it("authorize / requireOwner / requireStats: 403 pe tip sau rol greșit", async () => {
-    const guarded = express();
-    guarded.use(cookieParser());
-    guarded.get("/brand", authenticate, authorize("BRAND"), (_req, res) => void res.json({ data: "ok" }));
-    guarded.get("/festival", authenticate, authorize("FESTIVAL"), (_req, res) => void res.json({ data: "ok" }));
-    guarded.get("/owner", authenticate, requireOwner, (_req, res) => void res.json({ data: "ok" }));
-    guarded.get("/stats", authenticate, requireStats, (_req, res) => void res.json({ data: "ok" }));
-    guarded.use(errorHandler);
-
-    const brand = await request(app).post("/api/auth/login").send({ email: sponsor.email, password: sponsor.password });
-    const brandCookie = sessionCookie(brand);
-    expect((await request(guarded).get("/brand").set("Cookie", brandCookie)).status).toBe(200);
-    expect((await request(guarded).get("/festival").set("Cookie", brandCookie)).status).toBe(403);
-
-    const member = await addFestivalMember("coleg2@beachplease.ro", "Beach, Please!", false);
-    const memberLogin = await request(app)
-      .post("/api/auth/login")
-      .send({ email: "coleg2@beachplease.ro", password: member.accessCode });
-    const memberCookie = sessionCookie(memberLogin);
-    expect((await request(guarded).get("/festival").set("Cookie", memberCookie)).status).toBe(200);
-    expect((await request(guarded).get("/owner").set("Cookie", memberCookie)).status).toBe(403);
-    expect((await request(guarded).get("/stats").set("Cookie", memberCookie)).status).toBe(403);
-
-    // Sesiune semnată corect, dar pentru o organizație din care utilizatorul nu face parte.
-    const user = await UserModel.findOne({ email: sponsor.email });
-    const foreign = signSession({ sub: String(user!._id), org: member.organizationId });
-    expect((await request(guarded).get("/festival").set("Cookie", `${AUTH_COOKIE}=${foreign}`)).status).toBe(401);
+      // Sesiune semnată corect, dar pentru o organizație din care utilizatorul nu face parte.
+      const user = await UserModel.findOne({ email: sponsor.email });
+      const foreign = signSession({ sub: String(user!._id), org: member.organizationId, ver: user!.sessionVersion });
+      expect((await request(guarded).get("/festival").set("Cookie", `${AUTH_COOKIE}=${foreign}`)).status).toBe(401);
+    });
   });
 
   it("contact: salvează mesajul; validează câmpurile", async () => {
@@ -234,6 +402,19 @@ describe.runIf(available)("auth", () => {
     const bad = await request(app).post("/api/contact").send({ name: "A", email: "nu", message: "scurt" });
     expect(bad.status).toBe(400);
     expect(bad.body.error.details).toHaveLength(3);
+  });
+
+  it("contoarele limitatoarelor în MongoDB: adună, apoi pornesc de la zero după fereastră", async () => {
+    const store = new MongoRateLimitStore("test");
+    store.init({ windowMs: 60_000 } as never);
+    expect((await store.increment("k")).totalHits).toBe(1);
+    expect((await store.increment("k")).totalHits).toBe(2);
+    await store.decrement("k");
+    expect((await store.increment("k")).totalHits).toBe(2);
+    await RateLimitModel.updateOne({ _id: "test:k" }, { expiresAt: new Date(Date.now() - 1000) });
+    expect((await store.increment("k")).totalHits).toBe(1);
+    await store.resetKey("k");
+    expect(await RateLimitModel.countDocuments({ _id: "test:k" })).toBe(0);
   });
 });
 
@@ -249,5 +430,28 @@ describe("rate limit", () => {
     const third = await request(limited).post("/x");
     expect(third.status).toBe(429);
     expect(third.body.error.code).toBe("RATE_LIMITED");
+  });
+
+  it("login: numără doar încercările greșite, separat pe fiecare cont", async () => {
+    const limited = express();
+    limited.use(express.json());
+    limited.post(
+      "/login",
+      createRateLimiter({
+        windowMinutes: 1,
+        max: 2,
+        enabledInTest: true,
+        skipSuccessfulRequests: true,
+        keyGenerator: (req) => String((req.body as { email: string }).email),
+      }),
+      (req, res) => void res.status((req.body as { ok?: boolean }).ok ? 200 : 401).json({}),
+    );
+    limited.use(errorHandler);
+    const attempt = (email: string, ok = false) => request(limited).post("/login").send({ email, ok });
+    expect((await attempt("a@x.ro", true)).status).toBe(200); // reușita nu se numără
+    expect((await attempt("a@x.ro")).status).toBe(401);
+    expect((await attempt("a@x.ro")).status).toBe(401);
+    expect((await attempt("a@x.ro")).status).toBe(429);
+    expect((await attempt("b@x.ro")).status).toBe(401); // alt cont, alt contor
   });
 });

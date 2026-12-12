@@ -1,7 +1,9 @@
 import "../core/db/setup.js";
 
 /** Toate modelele Mongoose, într-un singur loc (pentru seed, indexuri și teste). */
+export { RateLimitModel } from "../core/middleware/rateLimitStore.js";
 export { EmailTokenModel } from "../modules/auth/emailTokens.model.js";
+export { RevokedSessionModel } from "../modules/auth/revokedSessions.model.js";
 export { CampaignModel } from "../modules/campaigns/campaigns.model.js";
 export { ConnectedAccountModel } from "../modules/connected-accounts/connectedAccounts.model.js";
 export { ContactMessageModel } from "../modules/contact/contactMessages.model.js";
@@ -17,7 +19,9 @@ export { SubmissionModel } from "../modules/submissions/submissions.model.js";
 export { TrackingLinkModel } from "../modules/tracking/trackingLinks.model.js";
 export { UserModel } from "../modules/users/users.model.js";
 
+import { RateLimitModel } from "../core/middleware/rateLimitStore.js";
 import { EmailTokenModel } from "../modules/auth/emailTokens.model.js";
+import { RevokedSessionModel } from "../modules/auth/revokedSessions.model.js";
 import { CampaignModel } from "../modules/campaigns/campaigns.model.js";
 import { ConnectedAccountModel } from "../modules/connected-accounts/connectedAccounts.model.js";
 import { ContactMessageModel } from "../modules/contact/contactMessages.model.js";
@@ -38,6 +42,8 @@ export const allModels = [
   OrganizationModel,
   MembershipModel,
   EmailTokenModel,
+  RevokedSessionModel,
+  RateLimitModel,
   CampaignModel,
   SubmissionModel,
   ConnectedAccountModel,

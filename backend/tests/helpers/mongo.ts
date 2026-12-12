@@ -15,12 +15,25 @@ export async function mongoAvailable(): Promise<boolean> {
   }
 }
 
-export async function connectTestDb(name: string): Promise<void> {
-  await mongoose.connect(`${baseUri}/brandscope-test-${name}-${process.pid}-${Date.now()}`, { autoIndex: false });
+/**
+ * O singură bază pe rulare (numele vine din tests/globalSetup.ts), golită între fișierele de test, care rulează pe rând.
+ * O bază nouă pe fișier crea ~66 de fișiere WiredTiger care rămân deschise o vreme și după ștergere;
+ * containerul MongoDB are limita de 1024 de fișiere deschise și cădea („Too many open files”).
+ */
+const TEST_DB = process.env.BRANDSCOPE_TEST_DB ?? `brandscope-test-run-${Date.now()}`;
+
+async function clearCollections(): Promise<void> {
+  const collections = await mongoose.connection.db!.collections();
+  await Promise.all(collections.map((collection) => collection.deleteMany({})));
+}
+
+export async function connectTestDb(_name: string): Promise<void> {
+  await mongoose.connect(`${baseUri}/${TEST_DB}`, { autoIndex: false });
+  await clearCollections();
   await syncAllIndexes();
 }
 
 export async function dropTestDb(): Promise<void> {
-  await mongoose.connection.dropDatabase();
+  await clearCollections();
   await mongoose.disconnect();
 }

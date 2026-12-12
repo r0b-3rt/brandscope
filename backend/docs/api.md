@@ -222,7 +222,9 @@ Trimite `{ "submissionId": "…", "instructions": "Menționează clar codul." }`
 
 ### `POST /api/sponsor/ai/draft-invite`
 
-Trimite `{ "campaignId": "…", "creatorId": "…", "instructions": "Propune o nouă colaborare." }`. Sponsorul alege un influencer alocat campaniei. Dacă există un raport gata pentru acel influencer, ciorna poate folosi nota din raport.
+Trimite `{ "campaignId": "…", "creatorId": "…", "instructions": "Propune o nouă colaborare." }`. Sponsorul alege un influencer alocat campaniei (altfel 404, pentru că mesajul nu ar putea fi trimis).
+**Recolaborare:** ciorna folosește cel mai recent raport cu notă din *orice* campanie a brandului cu acel influencer. Într-o campanie nouă: „Ne-a făcut plăcere să lucrăm împreună la „X”, unde raportul a avut nota 9,3/10. Avem o campanie nouă, „Y”…”.
+Flux: căutare sau recomandări → campanie nouă cu influencerul ales (`POST /api/sponsor/campaigns`) → `draft-invite` → editare → `POST /api/sponsor/messages`.
 
 Ambele rute întorc `{ data: { text, source } }`. Sursa este `ai` pentru răspunsul Gemini validat și `template` pentru șablonul local. Ciornele sunt editabile și se trimit doar prin ruta de mesaje.
 
@@ -278,9 +280,118 @@ Un raport gata păstrează o copie a cifrelor și a formulei. Câmpurile princip
 
 În modul `mock`, workerul creează snapshot-uri marcate `MOCK` în prima perioadă de șapte zile, la fiecare oră în primele 48 h și apoi la fiecare șase ore. Raportul folosește datele măsurate persistate dacă există la termen. Datele simulate sunt folosite ca alternativă în modul demo. Colectarea directă din TikTok vine în etapa de integrare live.
 
+### `GET /api/sponsor/history`
+
+Istoricul sponsorului: toate rapoartele gata (`READY`), din toate campaniile proprii, cele mai noi primele. Paginat (`?page&limit`), opțional `?campaignId=`.
+Fiecare element are câmpurile din lista de rapoarte plus `campaignTitle`, `creatorName`, `platform`, `postedAt`, `views`, `adsLabel` (ex: „1,5x”), `source`, `pdfUrl` și `pdfReady`.
+
+### `GET /api/sponsor/reports/:id/pdf`
+
+Descarcă PDF-ul raportului (`Content-Disposition: attachment`, nume de forma `raport-<campanie>-24h-<id>.pdf`).
+La prima cerere, Playwright deschide pagina de print și salvează `storage/reports/<id>.pdf` (~1 s); apoi fișierul se refolosește, pentru că cifrele raportului sunt înghețate. Două cereri simultane așteaptă aceeași generare.
+- 404 pentru raportul altui brand, 401 fără sesiune, 409 dacă raportul nu e încă `READY`, 503 dacă nu există Chromium.
+
+### Pagina de print (`/api/print/reports/:id?token=…`)
+
+Folosită doar de Playwright. Tokenul e un JWT de **5 minute**, emis pentru un singur raport (`signPrintToken`); nu ține loc de sesiune.
+- `GET /api/print/reports/:id?token=` → HTML minim cu aceleași date ca pagina interactivă: notă și componente (inclusiv cele lipsă), cifre („indisponibil” la `null`), grafic de vizualizări, comparația cu reclamele, checklist cu „▶ 0:12”, link/cod/vânzări, efectul asupra traficului cu avertismentul, concluzii. Eticheta „Date de exemplu” apare când `source` nu e `REAL`.
+- `GET /api/print/reports/:id/data?token=` → aceleași date în JSON, pentru o pagină de print din frontend.
+- 400 fără token, 403 token expirat, greșit sau pentru alt raport.
+
+Când frontendul are pagina `/print/reports/:id`, setează în `.env`: `PDF_PRINT_URL=http://localhost:5173/print/reports/{id}?token={token}`; pagina citește datele din `/api/print/reports/:id/data?token=…`.
+Chromium: `PLAYWRIGHT_CHROMIUM_PATH` sau, dacă e gol, căutat automat (Chromium-ul Playwright, apoi `/usr/bin/chromium-browser`, `chromium`, `google-chrome`, apoi orice Chromium din `~/.cache/ms-playwright`).
+
 ### `GET /api/public/sample-report`
 
 Raport public pregătit pentru prezentare, cu `source: "MOCK"`. Funcționează și cu baza de date goală.
+
+## Căutare și recomandări (sponsor)
+
+### `GET /api/sponsor/search/influencers?q&niche&platform&minRating&minFollowers&page&limit`
+Toți filtrii sunt opționali. `niche` fără diferență de majuscule, `platform` = `TIKTOK|INSTAGRAM|YOUTUBE`, `minRating` 0–10 (exclude influencerii fără notă), `minFollowers` se aplică celui mai mare cont (sau contului de pe `platform`). Parametru necunoscut → 400.
+Ordine: nota descrescător (cei fără notă la final), apoi urmăritori. Paginat (`meta: { page, limit, total, pages }`).
+Element: `{ id, name, niche, rating, accounts: [{ platform, handle, followers, source }], reach, collaboration }`.
+`collaboration` = ce a făcut influencerul **cu brandul tău**: `{ campaigns, postedVideos, averageScore, last: { campaignId, campaignTitle, score, reportedAt, source } }` sau `null`.
+
+### `GET /api/sponsor/campaigns/:id/recommendations`
+Cel mult 5 candidați, aleși de cod din baza de date (fără cei deja alocați campaniei), cu `matchScore` 0–100:
+nișă identică cu a brandului (30) sau apropiată (15), nota BRANDSCOPE (până la 25), nota colaborărilor anterioare cu brandul (până la 25), cont pe platformele campaniei (20), reach (până la 10).
+Răspuns: `{ campaignId, source: "ai"|"template", platforms, candidates: [{ …câmpurile din căutare, matchScore, reasons: [...], why }] }`.
+`reasons` sunt faptele calculate de cod; `why` e explicația Gemini (verificată: aceiași candidați, fără cifre noi) sau, fără Gemini, `reasons` lipite. 404 pentru campania altui brand.
+
+## Vânzări (sponsor)
+
+### `POST /api/sponsor/sales`
+Multipart: câmpul `file` (PDF, max 10 MB) și opțional `standId`. Fără `standId`, se folosește standul brandului dacă are unul singur.
+Format acceptat (text din PDF, nu scanat):
+```
+Data: 10.07.2026
+19:00-20:00 | Cartofi mari | 14 | 350,00 | BEACH20
+20:00 | Cartofi mici | 9 | 135,00 | -
+```
+- `-` = fără cod. O oră singură = interval de o oră. Ora e ora României.
+- Orice linie care începe cu o oră dar nu respectă formatul → `status: "FAILED"` cu `error` (ex: „Linia 2 nu respectă formatul…”). Nu ghicim cifre.
+- 201 → `{ id, standId, status: PROCESSED|FAILED, error, source: "MANUAL", totals: { lines, quantity, amount, codeUses, codeRevenue }, period }` (sumele în bani).
+- 400 dacă fișierul nu e PDF (verificăm semnătura `%PDF-`), 413 peste 10 MB, 404 pentru standul altui brand.
+
+### `GET /api/sponsor/sales`
+Încărcările brandului, paginat, cele mai noi primele.
+
+## Senzori (ESP32 sau simulator)
+
+### `POST /api/sensors/:standId/counts`
+Antet `X-Sensor-Key: <cheia standului>`. Corp strict, fără identificatori de dispozitiv:
+```json
+{ "counts": [{ "minute": "2026-12-12T10:19:00Z", "count": 7 }], "source": "ESP32" }
+```
+- 1–120 minute pe cerere; `source` e `ESP32` (implicit) sau `SIMULATOR`. Orice câmp în plus (ex: `mac`) → 400.
+- Același minut retrimis se numără o singură dată. Minutele mai vechi de 24 h sau din viitor (> 2 min) sunt refuzate.
+- 200 → `{ accepted, duplicates, rejected }`. 401 „Senzor neautorizat.” atât pentru cheie greșită, cât și pentru stand inexistent. Limită: 240 cereri/minut.
+
+### Simulator: `npm run simulate`
+Trimite, ca un ESP32, trafic pentru cele 8 standuri de demo (după `npm run seed`, cu serverul pornit): întâi ultimele 15 minute, apoi minutul încheiat, la fiecare minut.
+Opțiuni: `--scale 10` (implicit; înmulțește traficul ca harta să se miște, `1` = ritmul din seed), `--boost cartofiseria` (trafic triplu la un stand, ca după o postare), `--once` (doar ultimele 15 minute), `--api http://…/api`.
+
+## Timp real (socket.io)
+Conectare la `http://localhost:4000` (path `/socket.io`), cu cookie-ul de sesiune sau `auth: { token }`. Fără sesiune → `connect_error` „UNAUTHORIZED”.
+- Conturile de festival cu acces la statistici intră automat în camera festivalului.
+- `socket.emit("stand:join", standId, (r) => r.ok)` — festivalul (cu statistici) pentru standurile lui, brandul pentru standurile proprii. `stand:leave` iese.
+- `traffic:update` → `{ standId, points: [{ minute, count, estimate, source }] }`, la fiecare minut nou primit.
+- `heatmap:update` → același obiect ca `GET /api/festival/live/heatmap`, cel mult o dată pe secundă.
+
+## Festival
+Toate rutele cer cont de festival (`401` fără sesiune, `403` pentru sponsor/influencer).
+Cifrele (dashboard, live, sponsori, influenceri, rapoarte) cer și `canViewStats` → altfel 403 „Nu ai acces la statistici”.
+Traficul e mereu o **estimare** din semnale WiFi/BLE; fiecare răspuns are `label` cu avertismentul. `DATA_MODE=real` folosește doar `ESP32`; `mock` și `SIMULATOR`.
+
+### `GET /api/festival/dashboard`
+`{ festival, sponsors, influencers, stands, posts, profit: { standFees, costs, profit }, traffic: { last24h, last15min, standsOnline, label }, recentReports }`.
+
+### `GET /api/festival/live/heatmap`
+Ultimele 15 minute, per stand: `{ standId, name, brandName, x, y, estimate, perHour, minutesWithData, sources, lastSeenAt, online, intensity }`. `x`, `y` sunt 0–1 pe harta festivalului; `intensity` 0–1 față de cel mai aglomerat stand.
+
+### `GET /api/festival/live/traffic?from&to&bucket&standId`
+Implicit ultimele 3 ore, `bucket` = 5 minute (1, 5, 15 sau 60), interval maxim 8 zile.
+`{ from, to, bucketMinutes, label, stands: [{ standId, name, brandName, points: [{ at, estimate }] }], total: [{ at, estimate }] }`. 404 pentru standul altui festival.
+
+### `GET /api/festival/sponsors`
+Per stand: `{ standId, standName, brandId, brandName, x, y, fee, calibration, lastSeenAt, traffic24h, campaigns, posts, lastReport }`.
+
+### `POST /api/festival/sponsors/:standId/reports`
+Generează pe loc raportul de stand (`type: "STAND"`) și îl îngheață: trafic (total, medie pe oră, ora de vârf, pe zile, pe ore), postările brandului în festival cu vizualizări și trafic înainte/după, vânzări din PDF-uri.
+201 → raportul cu `data` și `pdfUrl`. 404 pentru standul altui festival, 409 dacă standul nu are trafic, postări sau vânzări.
+
+### `GET /api/festival/reports/:id` și `GET /api/festival/reports/:id/pdf`
+Rapoartele de stand și rapoartele de campanie din festival. Festivalul vede cifrele, fără clipuri și cadre (`videoUrl: null`). PDF-ul se generează ca la sponsor (`raport-stand-<nume>-manual-<id>.pdf`). 404 pentru raportul altui festival.
+
+### `GET /api/festival/influencers`
+Postările din campaniile festivalului: `{ creatorName, creatorRating, brandName, campaignTitle, platform, url, postedAt, views, viewsSource, stand, trafficEffect }`. `trafficEffect` = media pe oră în ora dinainte față de cele 3 ore de după (`null` până trec 3 ore sau dacă lipsesc date).
+
+### `GET /api/festival/account` și `PATCH /api/festival/account`
+`{ id, name, startsAt, endsAt, costs }` (costuri în bani). Orice membru citește; doar OWNER modifică (altfel 403).
+
+### `GET /api/festival/members` și `PATCH /api/festival/members/:id`
+`:id` e id-ul din listă. Corp `{ "canViewStats": true }`. Doar OWNER; proprietarul nu poate fi modificat (409); membrul altui festival → 404.
 
 ## Contact
 ### `POST /api/contact`
@@ -309,6 +420,10 @@ Toate cifrele din seed sunt marcate `MOCK` (trafic: `SIMULATOR`), deci interfaț
 | Influencer | Andrei Drumeș | `andrei@demo.brandscope.ro` | `demo1234` |
 | Influencer | Maria Soare | `maria@demo.brandscope.ro` | `demo1234` |
 | Influencer | Tudor Bass | `tudor@demo.brandscope.ro` | `demo1234` |
+| Influencer (fără campanii) | Ioana Gustări | `ioana@demo.brandscope.ro` | `demo1234` |
+| Influencer (fără campanii) | Bianca Glow | `bianca@demo.brandscope.ro` | `demo1234` |
+| Influencer (fără campanii) | Radu Fit | `radu@demo.brandscope.ro` | `demo1234` |
+| Influencer (fără campanii) | Vlad Gadget | `vlad@demo.brandscope.ro` | `demo1234` |
 
 Ce conține:
 - 9 campanii, cu toate stările: 7 video-uri postate, 1 trimis la aprobare, 1 cu modificări cerute, 2 locuri neîncepute.
@@ -319,4 +434,4 @@ Ce conține:
 - Rapoarte 24H (și 7D pentru postarea de acum 8 zile), cu nota calculată de `core/utils/metrics.ts`. `rating`-ul influencerilor = media notelor.
 - 2 PDF-uri de vânzări în `storage/sales-pdfs/demo-*.pdf` (format `ora | produs | cantitate | suma | cod`).
 - Linkuri scurte (ex: `iulia-cartofiseria`, `iulia-final`) și 3 mesaje.
-- Senzor de test: standul Cartofiseria, `X-Sensor-Key: senzor-cartofiseria-demo` (cheile celorlalte: `senzor-<cheie>-demo`).
+- Senzor de test: standul Cartofiseria, `X-Sensor-Key: senzor-cartofiseria-demo` (cheile celorlalte: `senzor-<cheie>-demo`). Pentru trafic live acum: `npm run simulate`.

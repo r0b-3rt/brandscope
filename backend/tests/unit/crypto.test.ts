@@ -23,7 +23,9 @@ describe("crypto", () => {
 
   it("JWT: semnat, verificat, refuzat dacă e modificat", () => {
     const token = signSession({ sub: "u1", org: "o1" });
-    expect(verifySession(token)).toEqual({ sub: "u1", org: "o1" });
+    expect(verifySession(token)).toMatchObject({ sub: "u1", org: "o1", ver: 0 });
+    expect(verifySession(token)?.sid).toEqual(expect.any(String));
+    expect(verifySession(signSession({ sub: "u1", org: "o1", ver: 3 }))?.ver).toBe(3);
     expect(verifySession(token.slice(0, -3) + "abc")).toBeNull();
     expect(verifySession("gunoi")).toBeNull();
   });

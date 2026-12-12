@@ -41,7 +41,7 @@ describe.runIf(available)("seed de demo", () => {
   it("creează 1 festival, 8 sponsori, 4 influenceri", async () => {
     expect(await OrganizationModel.countDocuments({ type: "FESTIVAL" })).toBe(1);
     expect(await OrganizationModel.countDocuments({ type: "BRAND" })).toBe(8);
-    expect(await OrganizationModel.countDocuments({ type: "CREATOR" })).toBe(4);
+    expect(await OrganizationModel.countDocuments({ type: "CREATOR" })).toBe(8);
   });
 
   it("a doua rulare nu dublează nimic și nu atinge conturile reale", async () => {

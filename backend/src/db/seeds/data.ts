@@ -54,6 +54,35 @@ export const CREATORS: CreatorSeed[] = [
   },
   { key: "maria", name: "Maria Soare", niche: "lifestyle", accounts: [{ platform: "INSTAGRAM", handle: "@maria.soare", followers: 64_000 }] },
   { key: "tudor", name: "Tudor Bass", niche: "music", accounts: [{ platform: "TIKTOK", handle: "@tudorbass", followers: 140_000 }] },
+  // Fără campanii: apar în căutare și în recomandări.
+  {
+    key: "ioana",
+    name: "Ioana Gustări",
+    niche: "food",
+    accounts: [
+      { platform: "TIKTOK", handle: "@ioana.gustari", followers: 48_000 },
+      { platform: "INSTAGRAM", handle: "@ioanagustari", followers: 31_000 },
+    ],
+  },
+  {
+    key: "bianca",
+    name: "Bianca Glow",
+    niche: "beauty",
+    accounts: [
+      { platform: "TIKTOK", handle: "@bianca.glow", followers: 210_000 },
+      { platform: "INSTAGRAM", handle: "@biancaglow", followers: 96_000 },
+    ],
+  },
+  { key: "radu", name: "Radu Fit", niche: "sport", accounts: [{ platform: "INSTAGRAM", handle: "@radu.fit", followers: 75_000 }] },
+  {
+    key: "vlad",
+    name: "Vlad Gadget",
+    niche: "tech",
+    accounts: [
+      { platform: "YOUTUBE", handle: "@vladgadget", followers: 58_000 },
+      { platform: "TIKTOK", handle: "@vlad.gadget", followers: 39_000 },
+    ],
+  },
 ];
 
 export const FESTIVAL = {

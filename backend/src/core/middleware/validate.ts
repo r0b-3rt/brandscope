@@ -1,6 +1,9 @@
 import type { RequestHandler } from "express";
-import type { ZodError, ZodType } from "zod";
+import { type ZodError, type ZodType, z } from "zod";
 import { validationError } from "../errors/httpErrors.js";
+
+// Mesajele implicite ale zod în română (schemele cu mesaj propriu îl păstrează).
+z.config(z.locales.ro());
 
 export interface ValidationSchemas {
   body?: ZodType;

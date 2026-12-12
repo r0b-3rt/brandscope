@@ -1,11 +1,9 @@
 import { notFound } from "../../core/errors/httpErrors.js";
 import { generateGroundedText } from "../../integrations/ai/llm.client.js";
-import { reportSource } from "../campaigns/campaigns.service.js";
 import { CampaignModel } from "../campaigns/campaigns.model.js";
 import { OrganizationModel } from "../organizations/organizations.model.js";
-import { ReportModel } from "../reports/reports.model.js";
 import { sponsorSubmission } from "../submissions/submissionReview.service.js";
-import { SubmissionModel } from "../submissions/submissions.model.js";
+import { collaborationHistory } from "../search/collaborations.service.js";
 import { messageDraftSchema } from "./ai.schema.js";
 
 const DRAFT_INSTRUCTIONS = [
@@ -38,26 +36,27 @@ export async function draftFeedback(brandId: string, submissionId: string, instr
   return draft({ type: "feedback", campaign: campaign.title, failedRequirements: failed, sponsorNotes: instructions }, template);
 }
 
+/**
+ * Invitație (inclusiv de recolaborare): influencerul trebuie să fie alocat campaniei, ca mesajul să poată fi trimis.
+ * Rezultatul folosit e cel mai recent raport cu notă din orice campanie a brandului cu acest influencer.
+ */
 export async function draftInvite(brandId: string, campaignId: string, creatorId: string, instructions: string) {
   const campaign = await CampaignModel.findOne({ _id: campaignId, brandId, "deliverables.creatorId": creatorId })
     .select("title").lean();
   if (!campaign) throw notFound("Campania sau influencerul alocat nu există.");
-  const [creator, postedIds] = await Promise.all([
-    OrganizationModel.findOne({ _id: creatorId, type: "CREATOR" }).select("name").lean(),
-    SubmissionModel.distinct("_id", { campaignId, creatorId, status: "POSTED" }),
-  ]);
+  const creator = await OrganizationModel.findOne({ _id: creatorId, type: "CREATOR" }).select("name").lean();
   if (!creator) throw notFound("Influencerul alocat nu există.");
-  const recent = await ReportModel.findOne({
-    type: "CAMPAIGN", campaignId, brandId, status: "READY", submissionId: { $in: postedIds }, score: { $type: "number" },
-  }).select("score data.source").sort({ createdAt: -1, _id: -1 }).lean();
-  const score = recent?.score ?? null;
-  const source = reportSource(recent?.data);
-  const report = source === "MOCK" ? "raport de exemplu" : "raport";
+  const history = (await collaborationHistory(brandId, [creatorId])).get(creatorId);
+  const last = history?.last && history.last.score !== null ? { ...history.last, score: history.last.score } : null;
+  const report = last?.source === "MOCK" ? "raport de exemplu" : "raport";
+  const sameCampaign = last?.campaignId === String(campaign._id);
   const template = [
     `Bună, ${creator.name}!`,
-    score === null
+    !last
       ? `Ne-ar plăcea să discutăm despre o colaborare pentru „${campaign.title}”.`
-      : `Ne-a făcut plăcere să lucrăm împreună la „${campaign.title}”. Cel mai recent ${report} a avut nota ${score}/10. Ne-ar plăcea să colaborăm din nou.`,
+      : sameCampaign
+        ? `Ne-a făcut plăcere să lucrăm împreună la „${campaign.title}”. Cel mai recent ${report} a avut nota ${last.score.toLocaleString("ro-RO")}/10. Ne-ar plăcea să colaborăm din nou.`
+        : `Ne-a făcut plăcere să lucrăm împreună la „${last.campaignTitle}”, unde ${last.source === "MOCK" ? "raportul de exemplu" : "raportul"} a avut nota ${last.score.toLocaleString("ro-RO")}/10. Avem o campanie nouă, „${campaign.title}”, și ne-ar plăcea să fii din nou alături de noi.`,
     instructions,
     "Dacă te interesează, putem discuta detaliile.",
   ].filter(Boolean).join("\n\n");
@@ -65,7 +64,9 @@ export async function draftInvite(brandId: string, campaignId: string, creatorId
     type: "invitație",
     campaign: campaign.title,
     creator: creator.name,
-    recentResult: score === null ? null : { score, maximum: 10, source },
+    previousCollaboration: last
+      ? { campaign: last.campaignTitle, score: last.score, maximum: 10, source: last.source, campaigns: history!.campaigns, postedVideos: history!.postedVideos }
+      : null,
     sponsorNotes: instructions,
   }, template);
 }

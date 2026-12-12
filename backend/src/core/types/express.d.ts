@@ -7,6 +7,9 @@ export interface AuthContext {
   organizationType: OrganizationType;
   role: MembershipRole;
   canViewStats: boolean;
+  /** Id-ul sesiunii curente (pentru logout). */
+  sessionId: string;
+  sessionExpiresAt: Date;
 }
 
 declare global {

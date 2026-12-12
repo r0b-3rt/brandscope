@@ -5,6 +5,9 @@ export default defineConfig({
     environment: "node",
     include: ["tests/**/*.test.ts"],
     setupFiles: ["tests/setup.ts"],
+    globalSetup: ["tests/globalSetup.ts"],
     restoreMocks: true,
+    // Fișierele rulează pe rând: testele de integrare dintr-o rulare folosesc aceeași bază (tests/globalSetup.ts).
+    fileParallelism: false,
   },
 });
