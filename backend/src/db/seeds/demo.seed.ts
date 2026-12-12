@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Types } from "mongoose";
 import type { Platform } from "../../core/db/enums.js";
@@ -43,7 +43,7 @@ import {
 import { type Random, createRandom } from "./random.js";
 import { simplePdf } from "./simplePdf.js";
 
-const STORAGE_DIR = path.resolve(import.meta.dirname, "../../../storage");
+const DEFAULT_STORAGE_DIR = path.resolve(import.meta.dirname, "../../../storage");
 const TRAFFIC_DAYS = 5;
 const FIRST_HOUR = 12;
 const LAST_HOUR = 23;
@@ -150,9 +150,10 @@ const CAMPAIGNS: CampaignPlan[] = [
         platform: "TIKTOK",
         fee: 100_000,
         expectedViews: 40_000,
-        deadlineInDays: -7,
+        deadlineInDays: -8,
         state: "POSTED",
-        postedDay: -7,
+        // Acum 8 zile: are sigur ≥ 168 h, deci are și raport de 7 zile, oricând ar rula seed-ul.
+        postedDay: -8,
         postedHour: 17,
         viewsNow: 68_000,
         clicksNow: 720,
@@ -281,7 +282,9 @@ const CAMPAIGNS: CampaignPlan[] = [
   },
 ];
 
-function defaultRequirements(sponsorName: string, product: string, code: string | null): CampaignPlan["requirements"] {
+type Requirement = NonNullable<CampaignPlan["requirements"]>[number];
+
+function defaultRequirements(sponsorName: string, product: string, code: string | null): Requirement[] {
   return [
     { id: "r1", text: `Spune numele ${sponsorName}`, type: "SPOKEN" },
     { id: "r2", text: `Arată produsul (${product})`, type: "VISUAL" },
@@ -351,7 +354,13 @@ interface PostedInfo {
   snapshots: { capturedAt: Date; views: number; likes: number; comments: number; shares: number; saves: number | null }[];
 }
 
-export async function runDemoSeed(now = new Date()): Promise<SeedSummary> {
+export interface SeedOptions {
+  now?: Date;
+  /** Unde se scriu PDF-urile de vânzări (implicit backend/storage). */
+  storageDir?: string;
+}
+
+export async function runDemoSeed({ now = new Date(), storageDir = DEFAULT_STORAGE_DIR }: SeedOptions = {}): Promise<SeedSummary> {
   const rnd: Random = createRandom();
   const removed = await removeDemoData();
 
@@ -608,8 +617,12 @@ export async function runDemoSeed(now = new Date()): Promise<SeedSummary> {
   }
 
   // ---------- Vânzări (PDF-uri de exemplu) ----------
-  const salesDir = path.join(STORAGE_DIR, "sales-pdfs");
+  const salesDir = path.join(storageDir, "sales-pdfs");
   await mkdir(salesDir, { recursive: true });
+  // PDF-urile de demo din rulările anterioare (pot avea altă dată în nume).
+  for (const f of await readdir(salesDir)) {
+    if (/^demo-.*\.pdf$/.test(f)) await rm(path.join(salesDir, f));
+  }
   const salesUploads = [
     await createSalesUpload({
       sponsorKey: "cartofiseria",
@@ -680,7 +693,7 @@ export async function runDemoSeed(now = new Date()): Promise<SeedSummary> {
     return SalesUploadModel.create({
       brandId: sponsors.get(o.sponsorKey)!,
       standId: stands.get(o.sponsorKey)!,
-      filePath: path.relative(path.resolve(STORAGE_DIR, ".."), filePath),
+      filePath: path.relative(path.resolve(storageDir, ".."), filePath),
       status: "PROCESSED",
       entries,
     });

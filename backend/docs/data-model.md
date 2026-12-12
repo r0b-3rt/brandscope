@@ -81,7 +81,7 @@ Indexuri: `(brandId, createdAt desc)`, `festivalId`, `deliverables.creatorId`.
 | version | int ≥ 1 | altă versiune = document nou |
 | video | `{ path, hash, durationSec }` | sha256; maxim 180 s |
 | status | vezi mai jos | |
-| analysis | `{ requirements[{requirementId, passed, second, evidence, framePath}], highlights[{second, text}], summary, source, model, analyzedAt, error }` \| null | `source`: `AI`, `SAVED` (plasa de siguranță v1/v2), `TEMPLATE`. Toate secundele între 0 și `durationSec` (validat). |
+| analysis | `{ requirements[{requirementId, passed, second, evidence, framePath}], highlights[{second, text}], summary, source, model, analyzedAt, error }` \| null | `source`: `AI`, `SAVED` (plasa de siguranță v1/v2), `TEMPLATE`, `MOCK` (seed). Toate secundele între 0 și `durationSec` (validat). |
 | score | 0–10 \| null | |
 | sponsorDecision | `{ decision: APPROVED \| CHANGES_REQUESTED, message, at }` \| null | |
 | postLinks[] | `{ url, externalId, postedAt }` | |
@@ -140,3 +140,12 @@ Indexuri: `(toOrgId, createdAt desc)`, `(fromOrgId, createdAt desc)`.
 
 ### `contactMessages`
 `name`, `email`, `message`, `createdAt`.
+
+## Formule (`src/core/utils/metrics.ts`)
+- **Nota 0–10:** 25% brief (cerințe trecute / total), 25% views (min(views / expectedViews, 1)),
+  20% engagement (min(rată / 0,08; 1)), 20% cost față de reclame (min(raport / 2; 1)), 10% sentiment (procent pozitiv).
+  Componentele lipsă își împart greutatea proporțional; `computeScore` întoarce și lista `missing`, de spus în raport.
+- **Engagement:** (like + comentarii + share + salvări) / views, doar din ce se știe (salvările lipsă nu se adună).
+- **Reclame:** `buget / CPM × 1000` = views din reclame; `views reale / views din reclame` = „2,1x” (`formatMultiplier`). Cu mai mulți influenceri, bugetul e `fee`-ul fiecăruia.
+- **Efectul clipului:** trafic pe oră în cele 60 de minute dinainte de postare față de media pe oră din cele 3 ore de după, × `calibration`. Textul: „Clipul poate să fi contribuit, alături de alți factori.”
+- **Profit festival:** suma `fee` a standurilor − `costs`.

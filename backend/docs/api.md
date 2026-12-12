@@ -78,5 +78,34 @@ Fără verificare pe email. `--member` adaugă un coleg (rol `MEMBER`); `--no-st
 ## Bază de date
 Modelul de date: `docs/data-model.md`. Indexuri: `npm run db:indexes`.
 
-## Conturi de test
-Încă nu există (vin la etapa 4, seed).
+## Conturi de test (`npm run seed`)
+Seed-ul se poate rula oricând: șterge doar datele conturilor `@demo.brandscope.ro` și le recreează, cu date relative la ziua rulării.
+Toate cifrele din seed sunt marcate `MOCK` (trafic: `SIMULATOR`), deci interfața scrie „date de exemplu”.
+
+| Rol | Nume | Email | Parolă |
+|---|---|---|---|
+| Festival (OWNER) | Beach, Please! | `festival@demo.brandscope.ro` | `BEACH-DEMO-2026` |
+| Festival (MEMBER, fără statistici) | Beach, Please! | `coleg.festival@demo.brandscope.ro` | `demo1234` |
+| Sponsor | Cartofiseria | `cartofiseria@demo.brandscope.ro` | `demo1234` |
+| Sponsor | Limonada Răcoare | `racoare@demo.brandscope.ro` | `demo1234` |
+| Sponsor | Voltaj Energy | `voltaj@demo.brandscope.ro` | `demo1234` |
+| Sponsor | Nisip & Val | `nisipval@demo.brandscope.ro` | `demo1234` |
+| Sponsor | Ritm Audio | `ritm@demo.brandscope.ro` | `demo1234` |
+| Sponsor | Brizo Gelato | `brizo@demo.brandscope.ro` | `demo1234` |
+| Sponsor | Solar SPF | `solar@demo.brandscope.ro` | `demo1234` |
+| Sponsor | Pixel Mobile | `pixel@demo.brandscope.ro` | `demo1234` |
+| Influencer | Iulia SCS | `iulia@demo.brandscope.ro` | `demo1234` |
+| Influencer | Andrei Drumeș | `andrei@demo.brandscope.ro` | `demo1234` |
+| Influencer | Maria Soare | `maria@demo.brandscope.ro` | `demo1234` |
+| Influencer | Tudor Bass | `tudor@demo.brandscope.ro` | `demo1234` |
+
+Ce conține:
+- 9 campanii, cu toate stările: 7 video-uri postate, 1 trimis la aprobare, 1 cu modificări cerute, 2 locuri neîncepute.
+- **Campania pentru fluxul live:** „Weekendul final la Cartofiseria” (Iulia, 1 TikTok, cod `FINAL15`), fără video. Id-ul apare la sfârșitul seed-ului.
+- **Scenariul Iulia SCS × Cartofiseria:** postare TikTok alaltăieri la 19:00 cu codul `BEACH20`. Trafic la stand: ~20/oră la 19:00, 35 la 20:00, 48 la 21:00, 60 la 22:00. Raport 24H cu efectul asupra traficului și vânzările cu cod.
+- 7–8 zile de cifre (`metricSnapshots`, din oră în oră primele 48 h, apoi la 6 h). Pentru TikTok, `saves` e `null` (indisponibil, ca în API-ul real).
+- 5 zile de trafic (12:00–24:00), 8 standuri, câte o înregistrare pe minut.
+- Rapoarte 24H (și 7D pentru postarea de acum 8 zile), cu nota calculată de `core/utils/metrics.ts`. `rating`-ul influencerilor = media notelor.
+- 2 PDF-uri de vânzări în `storage/sales-pdfs/demo-*.pdf` (format `ora | produs | cantitate | suma | cod`).
+- Linkuri scurte (ex: `iulia-cartofiseria`, `iulia-final`) și 3 mesaje.
+- Senzor de test: standul Cartofiseria, `X-Sensor-Key: senzor-cartofiseria-demo` (cheile celorlalte: `senzor-<cheie>-demo`).

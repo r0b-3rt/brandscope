@@ -9,7 +9,9 @@ describe("crypto", () => {
     expect(encryptSecret("tiktok-access-token")).not.toBe(enc); // IV aleator
     expect(decryptSecret(enc)).toBe("tiktok-access-token");
     const [iv, tag, data] = enc.split(".");
-    const tampered = [iv, tag, data!.slice(0, -2) + (data!.endsWith("A") ? "BB" : "AA")].join(".");
+    const bytes = Buffer.from(data!, "base64url");
+    bytes[0] = bytes[0]! ^ 0xff;
+    const tampered = [iv, tag, bytes.toString("base64url")].join(".");
     expect(() => decryptSecret(tampered)).toThrow();
   });
 
