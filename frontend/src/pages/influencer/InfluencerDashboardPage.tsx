@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import AddCampaignModal from "../../components/dashboard/AddCampaignModal";
 import CampaignTable from "../../components/dashboard/CampaignTable";
 import Card, { CardLabel } from "../../components/dashboard/Card";
@@ -12,7 +12,7 @@ import { formatDayLong, formatMoney, formatNumber, formatScore } from "../../lib
 import { PLATFORM_LABEL, campaignProgress, getCampaigns, getDashboard } from "../../lib/influencer";
 import type { Campaign, Dashboard } from "../../lib/influencer";
 
-const NAV = ["Dashboard", "Campanii", "Mesaje", "Cont"];
+const NAV: { label: string; to?: string }[] = [{ label: "Dashboard", to: "/cont" }, { label: "Campanii", to: "/cont/campanii" }, { label: "Mesaje" }, { label: "Cont" }];
 const MIN_SKELETON_MS = 700;
 
 const initials = (name: string) =>
@@ -65,19 +65,27 @@ export default function InfluencerDashboardPage() {
                             BrandScope<span className="text-accent">.</span>
                         </Link>
                         <nav aria-label="Dashboard" className="flex flex-col gap-1">
-                            {NAV.map((item, i) => (
-                                <span
-                                    key={item}
-                                    aria-current={i === 0 ? "page" : undefined}
-                                    aria-disabled={i !== 0}
-                                    className={`flex items-center justify-between rounded-2xl px-4 py-3 text-sm font-medium ${
-                                        i === 0 ? "border border-paper/15 bg-paper/5" : "text-paper/40"
-                                    }`}
-                                >
-                                    {item}
-                                    {i !== 0 && <span className="rounded-full bg-paper/10 px-2 py-0.5 text-[0.65rem] uppercase tracking-wide">curând</span>}
-                                </span>
-                            ))}
+                            {NAV.map(item =>
+                                item.to ? (
+                                    <NavLink
+                                        key={item.label}
+                                        to={item.to}
+                                        end
+                                        className={({ isActive }) =>
+                                            `flex items-center justify-between rounded-2xl px-4 py-3 text-sm font-medium transition-colors ${
+                                                isActive ? "border border-paper/15 bg-paper/5" : "text-paper/60 hover:bg-paper/5 hover:text-paper"
+                                            }`
+                                        }
+                                    >
+                                        {item.label}
+                                    </NavLink>
+                                ) : (
+                                    <span key={item.label} aria-disabled className="flex items-center justify-between rounded-2xl px-4 py-3 text-sm font-medium text-paper/40">
+                                        {item.label}
+                                        <span className="rounded-full bg-paper/10 px-2 py-0.5 text-[0.65rem] uppercase tracking-wide">curând</span>
+                                    </span>
+                                ),
+                            )}
                         </nav>
                     </div>
 

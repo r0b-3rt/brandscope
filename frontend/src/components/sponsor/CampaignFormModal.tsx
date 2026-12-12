@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { errorMessage, fieldErrors } from "../../lib/api";
 import { useAuth } from "../../lib/AuthContext";
-import { formatDayLong } from "../../lib/format";
+import { AnnexTitle, Article, ContractSheet, Signatures } from "../contract/ContractParts";
 import type { Platform } from "../../lib/influencer";
 import { createCampaign, getCampaignForm, getOptions } from "../../lib/sponsor";
 import type { CampaignForm, CampaignInput, FormField, Option, RequirementType, SponsorCampaign } from "../../lib/sponsor";
@@ -84,17 +84,6 @@ function Notes({ messages }: { messages: (string | undefined)[] }) {
                 <li key={i}>⚠ {m}</li>
             ))}
         </ul>
-    );
-}
-
-function Article({ n, title, children }: { n: number | string; title: string; children: ReactNode }) {
-    return (
-        <section className="flex flex-col gap-3">
-            <h3 className="font-contract text-sm font-bold uppercase tracking-[0.18em]">
-                {typeof n === "number" ? `Art. ${n}.` : n} {title}
-            </h3>
-            <div className="flex flex-col gap-3 text-[0.95rem] leading-[2.1]">{children}</div>
-        </section>
     );
 }
 
@@ -231,24 +220,7 @@ export default function CampaignFormModal({ onClose, onCreated }: { onClose: () 
 
             <div data-lenis-prevent className="flex-1 overflow-y-auto px-3 pb-6 sm:px-6" onMouseDown={ev => ev.target === ev.currentTarget && onClose()}>
                 {/* foaia de contract */}
-                <article
-                    role="dialog"
-                    aria-modal="true"
-                    aria-labelledby="contract-title"
-                    className="mx-auto flex w-full max-w-3xl flex-col gap-8 rounded-sm bg-[#fbfaf5] px-6 py-10 font-contract text-midnight shadow-[0_30px_80px_rgba(0,0,0,0.55)] sm:px-14 sm:py-14"
-                >
-                    <header className="flex flex-col items-center gap-3 border-b-2 border-double border-midnight/40 pb-8 text-center">
-                        <p className="font-sans text-xs font-semibold uppercase tracking-[0.35em] text-midnight/60">
-                            BrandScope<span className="text-[#3fbf12]">.</span>
-                        </p>
-                        <h2 id="contract-title" className="text-2xl font-bold uppercase tracking-[0.12em] sm:text-3xl">
-                            Contract de colaborare
-                        </h2>
-                        <p className="text-sm italic text-midnight/70">pentru campania de promovare prin creatori de conținut</p>
-                        <p className="font-sans text-xs text-midnight/50">
-                            Nr. se atribuie la trimitere · încheiat azi, {formatDayLong(today)}
-                        </p>
-                    </header>
+                <ContractSheet id="contract-title" date={today}>
 
                     {loadError && <p className="font-sans text-sm text-red-700">{loadError}</p>}
 
@@ -384,7 +356,7 @@ export default function CampaignFormModal({ onClose, onCreated }: { onClose: () 
 
                     {/* Anexa 1: creatorii și ce livrează fiecare */}
                     <section className="flex flex-col gap-4 border-t border-midnight/20 pt-8">
-                        <h3 className="text-center font-contract text-sm font-bold uppercase tracking-[0.18em]">Anexa 1 · Creatori și livrabile</h3>
+                        <AnnexTitle />
                         {errors.deliverables && <Notes messages={[errors.deliverables]} />}
                         {rows.map((r, i) => (
                             <div key={i} className="relative border border-midnight/15 bg-white/60 px-5 py-4 text-[0.95rem] leading-[2.2]">
@@ -464,20 +436,11 @@ export default function CampaignFormModal({ onClose, onCreated }: { onClose: () 
                         </button>
                     </section>
 
-                    {/* semnăturile */}
-                    <section className="grid gap-8 pt-4 sm:grid-cols-2">
-                        <div className="flex flex-col gap-2">
-                            <p className="font-sans text-xs font-semibold uppercase tracking-widest text-midnight/50">Brandul</p>
-                            <p className="border-b border-midnight/40 pb-1 text-2xl italic">{brandName}</p>
-                            <p className="font-sans text-xs text-midnight/50">semnat electronic la trimiterea ofertei</p>
-                        </div>
-                        <div className="flex flex-col gap-2">
-                            <p className="font-sans text-xs font-semibold uppercase tracking-widest text-midnight/50">Creatorul</p>
-                            <p className="border-b border-midnight/40 pb-1 text-2xl italic text-midnight/25">în așteptare</p>
-                            <p className="font-sans text-xs text-midnight/50">semnează prin acceptare, din contul BrandScope</p>
-                        </div>
-                    </section>
-                </article>
+                    <Signatures
+                        brand={{ name: brandName, note: "semnat electronic la trimiterea ofertei", signed: true }}
+                        creator={{ name: "în așteptare", note: "semnează prin acceptare, din contul BrandScope", signed: false }}
+                    />
+                </ContractSheet>
             </div>
 
             {/* acțiunile, mereu vizibile jos */}

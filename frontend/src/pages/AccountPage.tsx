@@ -6,6 +6,7 @@ import { errorMessage } from "../lib/api";
 import { useAuth } from "../lib/AuthContext";
 import { ORG_LABEL } from "../lib/auth";
 import FullDashboardSkeleton from "../components/dashboard/DashboardSkeleton";
+import InfluencerCampaignsPage from "./influencer/InfluencerCampaignsPage";
 import InfluencerDashboardPage from "./influencer/InfluencerDashboardPage";
 import SponsorCampaignsPage from "./sponsor/SponsorCampaignsPage";
 import SponsorDashboardPage from "./sponsor/SponsorDashboardPage";
@@ -20,7 +21,7 @@ export default function AccountPage({ section = "dashboard" }: { section?: "dash
     if (loading) return <FullDashboardSkeleton />;
     if (!user) return <Navigate to="/login" replace />;
     // influencerii au dashboard propriu; sponsorii și festivalele au deocamdată doar pagina simplă de mai jos
-    if (user.organization.type === "CREATOR") return <InfluencerDashboardPage />;
+    if (user.organization.type === "CREATOR") return section === "campaigns" ? <InfluencerCampaignsPage /> : <InfluencerDashboardPage />;
     // brandurile au dashboard și tab-ul de campanii (oferte)
     if (user.organization.type === "BRAND") return section === "campaigns" ? <SponsorCampaignsPage /> : <SponsorDashboardPage />;
 

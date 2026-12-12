@@ -19,7 +19,10 @@ const initials = (name: string) =>
         .map(w => w[0]!.toUpperCase())
         .join("");
 
-export default function SponsorShell({ title, subtitle, actions, children }: { title: string; subtitle: string; actions?: ReactNode; children: ReactNode }) {
+// Folosit și de influencer (roleLabel „Influencer”): aceeași bară, aceleași tab-uri.
+export default function SponsorShell({ title, subtitle, actions, children, roleLabel = "Brand" }: {
+    title: string; subtitle: string; actions?: ReactNode; children: ReactNode; roleLabel?: string;
+}) {
     const { user, signOut } = useAuth();
     const navigate = useNavigate();
     const name = user!.organization.name;
@@ -67,7 +70,7 @@ export default function SponsorShell({ title, subtitle, actions, children }: { t
                             <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-midnight">{initials(name)}</span>
                             <div className="min-w-0">
                                 <p className="truncate text-sm font-semibold">{name}</p>
-                                <p className="truncate text-xs text-paper/50">Brand</p>
+                                <p className="truncate text-xs text-paper/50">{roleLabel}</p>
                             </div>
                         </div>
                         <button type="button" onClick={onSignOut} className="rounded-2xl px-4 py-3 text-left text-sm font-medium text-paper/60 transition-colors hover:bg-paper/10 hover:text-paper">
