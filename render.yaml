@@ -1,0 +1,60 @@
+# Render Blueprint: backend-ul BrandScope pornit permanent (API, analiza AI în fundal, rapoarte, PDF, socket.io)
+# plus Redis (Key Value) pentru cozi. Frontendul rămâne pe Vercel și trimite /api și /r aici.
+# Pe Render: New → Blueprint → alegi repo-ul → Render citește fișierul ăsta.
+services:
+  - type: web
+    name: brandscope-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    region: frankfurt # aproape de România și de clusterul Atlas
+    plan: starter # discul persistent nu există pe planul gratuit
+    healthCheckPath: /api/health
+    disk:
+      name: brandscope-files
+      mountPath: /data # clipuri, cadre, PDF-uri (STORAGE_DIR=/data în Dockerfile)
+      sizeGB: 5
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATA_MODE
+        value: mock # cifrele postărilor sunt de exemplu până la conectarea TikTok
+      - key: TRUST_PROXY
+        value: "2" # Vercel + Render în fața serverului
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: brandscope-redis
+          property: connectionString
+      - key: GEMINI_MODEL
+        value: gemini-3.8-flash
+      - key: GEMINI_TEXT_MODEL
+        value: gemini-3.5-flash
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: "465"
+      # Valorile de mai jos le completezi tu la creare (aceleași ca în backend/.env).
+      - key: CLIENT_URL
+        sync: false
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: TOKEN_ENCRYPTION_KEY
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+
+  - type: keyvalue
+    name: brandscope-redis
+    region: frankfurt
+    plan: free
+    maxmemoryPolicy: noeviction # cerut de cozile BullMQ
+    ipAllowList: [] # doar din rețeaua privată Render (de la backend)

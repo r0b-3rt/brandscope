@@ -13,7 +13,9 @@ export function createApp() {
   const app = express();
 
   app.disable("x-powered-by");
-  app.set("trust proxy", 1);
+  // Câte proxy-uri sunt în fața serverului (pentru IP-ul real al clientului, folosit la limitări).
+  // Local: 1. În spatele Vercel → Render: 2 (setat cu TRUST_PROXY).
+  app.set("trust proxy", Number(process.env.TRUST_PROXY ?? 1));
 
   app.use(requestLogger);
   app.use(helmet());
