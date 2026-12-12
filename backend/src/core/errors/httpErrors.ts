@@ -15,3 +15,7 @@ export const tooManyRequests = (message = "Prea multe cereri. Încearcă din nou
   new AppError(429, ErrorCode.RATE_LIMITED, message);
 export const serviceUnavailable = (message = "Serviciul nu este disponibil momentan.") =>
   new AppError(503, ErrorCode.SERVICE_UNAVAILABLE, message);
+export const accountLocked = (minutes: number) =>
+  new AppError(423, ErrorCode.ACCOUNT_LOCKED, `Cont blocat temporar după prea multe încercări greșite. Încearcă din nou peste ${minutes} ${minutes === 1 ? "minut" : "minute"}.`);
+export const emailNotVerified = () =>
+  new AppError(403, ErrorCode.EMAIL_NOT_VERIFIED, "Confirmă-ți adresa de email din linkul primit, apoi intră în cont.");
