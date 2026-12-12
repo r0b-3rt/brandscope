@@ -7,9 +7,11 @@ import { useAuth } from "../lib/AuthContext";
 import { ORG_LABEL } from "../lib/auth";
 import FullDashboardSkeleton from "../components/dashboard/DashboardSkeleton";
 import InfluencerDashboardPage from "./influencer/InfluencerDashboardPage";
+import SponsorCampaignsPage from "./sponsor/SponsorCampaignsPage";
+import SponsorDashboardPage from "./sponsor/SponsorDashboardPage";
 
 // Pagina de după autentificare. Deocamdată arată cine ești; dashboard-urile fiecărui tip de cont vin ulterior.
-export default function AccountPage() {
+export default function AccountPage({ section = "dashboard" }: { section?: "dashboard" | "campaigns" }) {
     const { user, loading, signOut } = useAuth();
     const navigate = useNavigate();
     const [error, setError] = useState("");
@@ -19,6 +21,8 @@ export default function AccountPage() {
     if (!user) return <Navigate to="/login" replace />;
     // influencerii au dashboard propriu; sponsorii și festivalele au deocamdată doar pagina simplă de mai jos
     if (user.organization.type === "CREATOR") return <InfluencerDashboardPage />;
+    // brandurile au dashboard și tab-ul de campanii (oferte)
+    if (user.organization.type === "BRAND") return section === "campaigns" ? <SponsorCampaignsPage /> : <SponsorDashboardPage />;
 
     const rows: [string, string][] = [
         ["Tip de cont", ORG_LABEL[user.organization.type]],

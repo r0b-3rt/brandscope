@@ -36,7 +36,7 @@ function toApiError(e: unknown): ApiError {
     return new ApiError(0, "UNKNOWN", UNKNOWN);
 }
 
-export async function api<T>(method: "get" | "post", url: string, data?: unknown): Promise<T> {
+export async function api<T>(method: "get" | "post" | "patch" | "delete", url: string, data?: unknown): Promise<T> {
     try {
         const res = await http.request<{ data: T }>({ method, url, data });
         return res.data.data;

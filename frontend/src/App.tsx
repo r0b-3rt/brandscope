@@ -39,6 +39,7 @@ export default function App() {
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/cont" element={<AccountPage />} />
+        <Route path="/cont/campanii" element={<AccountPage section="campaigns" />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </AuthProvider>
