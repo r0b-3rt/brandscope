@@ -68,7 +68,7 @@ export async function influencerDashboard(organizationId: string) {
       type: "CAMPAIGN",
       status: "READY",
       score: { $type: "number" },
-    }).select("campaignId submissionId score data.source").lean(),
+    }).select("campaignId submissionId score createdAt data.source").lean(),
   ]);
   const viewByVideo = new Map(views.map(({ _id, ...view }) => [String(_id), view]));
   const videosByCampaign = new Map<string, CampaignVideo[]>();
@@ -127,6 +127,16 @@ export async function influencerDashboard(organizationId: string) {
   const scoredReports = reports.filter((report) =>
     report.score != null && eligibleVideos.get(String(report.submissionId)) === String(report.campaignId),
   );
+  // Istoricul notelor, în ordinea în care au apărut rapoartele (pentru graficul din dashboard).
+  const titleByCampaign = new Map(campaigns.map(({ _id, title }) => [String(_id), title]));
+  const scoreHistory = scoredReports
+    .map((report) => ({
+      campaignId: String(report.campaignId),
+      title: titleByCampaign.get(String(report.campaignId)) ?? "",
+      score: report.score as number,
+      at: report.createdAt,
+    }))
+    .sort((a, b) => a.at.getTime() - b.at.getTime());
   const averageScore = scoredReports.length
     ? scoredReports.reduce((sum, { score }) => sum + (score ?? 0), 0) / scoredReports.length
     : null;
@@ -148,6 +158,7 @@ export async function influencerDashboard(organizationId: string) {
     earned,
     averageScore,
     scoreSources: [...new Set(scoredReports.map(({ data }) => reportSource(data)))],
+    scoreHistory,
     deadlines: deadlines.sort((a, b) => a.deadline.getTime() - b.deadline.getTime()),
     viewProgress: {
       views: measuredVideos || postedVideos === 0 ? totalViews : null,
