@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import Card from "../../components/dashboard/Card";
+import ContractModal from "../../components/contract/ContractModal";
+import { contractNumber } from "../../components/contract/ContractView";
 import CampaignFormModal from "../../components/sponsor/CampaignFormModal";
 import SponsorShell from "../../components/sponsor/SponsorShell";
 import { errorMessage } from "../../lib/api";
@@ -38,7 +40,7 @@ function period(c: SponsorCampaign) {
     return `${c.startsAt ? formatDayLong(c.startsAt) : "La publicare"} – ${c.endsAt ? formatDayLong(c.endsAt) : "ultimul termen"}`;
 }
 
-function CampaignCard({ c, busy, onPublish, onCancel }: { c: SponsorCampaign; busy: boolean; onPublish: () => void; onCancel: () => void }) {
+function CampaignCard({ c, busy, onPublish, onCancel, onContract }: { c: SponsorCampaign; busy: boolean; onPublish: () => void; onCancel: () => void; onContract: () => void }) {
     const actions = c.permissions.actions;
     const left = c.endsAt ? daysUntil(c.endsAt) : null;
     return (
@@ -46,7 +48,9 @@ function CampaignCard({ c, busy, onPublish, onCancel }: { c: SponsorCampaign; bu
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="truncate text-lg font-bold">{c.title}</h3>
+                        <h3 className="truncate text-lg font-bold">
+                            {c.status === "DRAFT" ? c.title : <Link to={`/cont/campanii/${c.id}`} className="hover:underline">{c.title}</Link>}
+                        </h3>
                         <span className={`rounded-full px-3 py-1 text-xs font-semibold ${STATUS_STYLE[c.status]}`}>{CAMPAIGN_STATUS_LABEL[c.status]}</span>
                     </div>
                     <p className="mt-1 text-sm text-paper/60">
@@ -105,8 +109,16 @@ function CampaignCard({ c, busy, onPublish, onCancel }: { c: SponsorCampaign; bu
                 </ul>
             </div>
 
-            {(actions.includes("PUBLISH") || actions.includes("CANCEL")) && (
-                <div className="flex flex-wrap justify-end gap-2 border-t border-paper/10 pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-paper/10 pt-4">
+                <button type="button" onClick={onContract} className="h-10 rounded-full border border-paper/20 px-4 text-sm font-medium transition-colors hover:border-accent">
+                    {c.publishedAt ? `Vezi contractul ${contractNumber(c.id)}` : "Previzualizează contractul"}
+                </button>
+                <div className="flex flex-wrap justify-end gap-2">
+                    {c.status !== "DRAFT" && (
+                        <Link to={`/cont/campanii/${c.id}`} className="inline-flex h-10 items-center rounded-full bg-paper px-4 text-sm font-semibold text-midnight transition-opacity hover:opacity-90">
+                            Deschide campania →
+                        </Link>
+                    )}
                     {actions.includes("CANCEL") && (
                         <button type="button" disabled={busy} onClick={onCancel} className="h-10 rounded-full border border-paper/20 px-4 text-sm font-medium text-paper/70 transition-colors hover:border-red-300 hover:text-red-300 disabled:opacity-50">
                             Anulează campania
@@ -118,7 +130,7 @@ function CampaignCard({ c, busy, onPublish, onCancel }: { c: SponsorCampaign; bu
                         </button>
                     )}
                 </div>
-            )}
+            </div>
         </Card>
     );
 }
@@ -131,6 +143,7 @@ export default function SponsorCampaignsPage() {
     const [filter, setFilter] = useState<CampaignStatus | null>(null);
     const [busy, setBusy] = useState<string | null>(null);
     const [notice, setNotice] = useState("");
+    const [contract, setContract] = useState<SponsorCampaign | null>(null);
     const creating = params.get("oferta") === "noua";
 
     const load = useCallback(async () => {
@@ -213,6 +226,7 @@ export default function SponsorCampaignsPage() {
                                 key={c.id}
                                 c={c}
                                 busy={busy === c.id}
+                                onContract={() => setContract(c)}
                                 onPublish={() => void run(c.id, () => publishCampaign(c.id), `„${c.title}” a fost publicată. Influencerii au primit invitația pe email.`)}
                                 onCancel={() => {
                                     if (window.confirm(`Anulezi campania „${c.title}”? Invitațiile fără răspuns vor fi retrase.`)) {
@@ -234,6 +248,19 @@ export default function SponsorCampaignsPage() {
                         <span className="text-xs text-paper/50">Alegi influencerii, bugetul și ce trebuie să apară în clip</span>
                     </button>
                 </div>
+            )}
+
+            {contract && (
+                <ContractModal
+                    campaign={contract}
+                    viewer="BRAND"
+                    onClose={() => setContract(null)}
+                    top={
+                        <>
+                            {contract.publishedAt ? "Contract trimis" : "Ciornă, încă netrimisă"} · <span className="text-paper">{contract.title}</span>
+                        </>
+                    }
+                />
             )}
 
             {creating && (

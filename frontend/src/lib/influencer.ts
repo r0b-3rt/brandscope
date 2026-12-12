@@ -1,4 +1,5 @@
 import { api } from "./api";
+import type { CampaignDetail } from "./sponsor";
 
 // Contractul cu backend-ul: backend/docs/api.md, secțiunea „Pagini de influencer”.
 
@@ -65,3 +66,9 @@ export function campaignProgress(c: Campaign) {
     const posted = d?.slots.reduce((t, s) => t + s.videos.filter(v => v.status === "POSTED").length, 0) ?? 0;
     return { planned, posted, remaining: Math.max(planned - posted, 0), deadline: d?.deadline, fee: d?.fee ?? 0 };
 }
+
+// Tab-ul „Campanii”: invitațiile și campaniile influencerului, cu tot contractul (aceleași chei ca la brand).
+export const getCampaignDetails = () => api<CampaignDetail[]>("get", "/influencer/campaigns?limit=100");
+export const acceptInvitation = (id: string) => api<CampaignDetail>("post", `/influencer/campaigns/${id}/accept`);
+export const declineInvitation = (id: string, reason?: string) =>
+    api<CampaignDetail>("post", `/influencer/campaigns/${id}/decline`, reason ? { reason } : {});

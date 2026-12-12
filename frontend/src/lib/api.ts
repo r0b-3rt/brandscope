@@ -55,3 +55,16 @@ export function fieldErrors(err: unknown): Record<string, string> {
 }
 
 export const errorMessage = (err: unknown) => (err instanceof ApiError ? err.message : UNKNOWN);
+
+// Încărcare de fișier (multipart), cu progres. Clipurile pot fi mari: fără limită scurtă de timp.
+export async function apiUpload<T>(url: string, form: FormData, onProgress?: (fraction: number) => void): Promise<T> {
+    try {
+        const res = await http.post<{ data: T }>(url, form, {
+            timeout: 0,
+            onUploadProgress: e => onProgress?.(e.total ? e.loaded / e.total : 0),
+        });
+        return res.data.data;
+    } catch (e) {
+        throw toApiError(e);
+    }
+}

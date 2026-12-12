@@ -54,6 +54,7 @@ export default function App() {
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/cont" element={<Navigate to="/" replace />} />
         <Route path="/cont/campanii" element={<AccountPage section="campaigns" />} />
+        <Route path="/cont/campanii/:id" element={<AccountPage section="workspace" />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </AuthProvider>

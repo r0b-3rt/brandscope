@@ -3,6 +3,7 @@ import { getAuth } from "../../core/middleware/authorize.js";
 import { sendData } from "../../core/utils/apiResponse.js";
 import { CAMPAIGN_FORM } from "./campaignForm.js";
 import * as lifecycle from "./campaignLifecycle.service.js";
+import { listCreatorReports } from "../reports/reports.service.js";
 import * as campaigns from "./campaigns.service.js";
 import type { CampaignList, CampaignOptions, CampaignParams, InvitationParams } from "./campaigns.types.js";
 
@@ -76,4 +77,9 @@ export async function acceptInvitation(req: Request, res: Response) {
 
 export async function declineInvitation(req: Request, res: Response) {
   sendData(res, await lifecycle.respondToInvitation(params(res).id, getAuth(req).organizationId, "DECLINED", req.body?.reason));
+}
+
+/** Rapoartele postărilor proprii (rezumat și cifrele principale). */
+export async function creatorReports(req: Request, res: Response) {
+  sendData(res, await listCreatorReports(getAuth(req).organizationId, params(res).id));
 }

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../../lib/AuthContext";
 import { formatDayLong } from "../../lib/format";
 import IconRail from "../dashboard/IconRail";
@@ -7,11 +7,13 @@ import { useI18n } from "../../i18n/LanguageContext";
 import LanguageToggle from "../../i18n/LanguageToggle";
 
 // Aceeași structură ca dashboard-ul de influencer: bara din stânga, antetul cu titlu și conținutul.
-export default function SponsorShell({ title, subtitle, actions, children }: { title: string; subtitle: string; actions?: ReactNode; children: ReactNode }) {
+// Folosit și de influencer (roleLabel „Influencer”): aceeași bară, aceleași tab-uri.
+export default function SponsorShell({ title, subtitle, actions, children, roleLabel }: {
+    title: string; subtitle: string; actions?: ReactNode; children: ReactNode; roleLabel?: string;
+}) {
     const { user, signOut } = useAuth();
     const navigate = useNavigate();
     const { t } = useI18n();
-    const { pathname } = useLocation();
     const NAV: { label: string; to?: string }[] = [
         { label: t.rail.dashboard, to: "/" },
         { label: t.rail.campaigns, to: "/cont/campanii" },
@@ -28,7 +30,8 @@ export default function SponsorShell({ title, subtitle, actions, children }: { t
     return (
         <div className="min-h-svh font-sans text-paper">
             <div className="mx-auto grid max-w-[96rem] gap-6 p-3 sm:p-5 lg:grid-cols-[4.5rem_1fr]">
-                <IconRail name={name} role={t.dash.brandRole} onSignOut={onSignOut} links={{ dashboard: "/", campanii: "/cont/campanii" }} current={pathname.startsWith("/cont/campanii") ? "campanii" : "dashboard"} />
+                {/* aceeași bară de iconițe ca dashboard-ul (pe mobil dispare, iar tab-urile urcă sub titlu) */}
+                <IconRail name={name} role={roleLabel ?? t.dash.brandRole} onSignOut={onSignOut} />
 
                 <main className="flex min-w-0 flex-col gap-5">
                     <header className="flex flex-wrap items-center justify-between gap-3">

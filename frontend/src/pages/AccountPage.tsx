@@ -5,12 +5,14 @@ import FormAlert from "../components/auth/FormAlert";
 import { useI18n } from "../i18n/LanguageContext";
 import { useAuth } from "../lib/AuthContext";
 import FullDashboardSkeleton from "../components/dashboard/DashboardSkeleton";
+import CampaignWorkspacePage from "./CampaignWorkspacePage";
+import InfluencerCampaignsPage from "./influencer/InfluencerCampaignsPage";
 import InfluencerDashboardPage from "./influencer/InfluencerDashboardPage";
 import SponsorCampaignsPage from "./sponsor/SponsorCampaignsPage";
 import SponsorDashboardPage from "./sponsor/SponsorDashboardPage";
 
 // Pagina de după autentificare. Deocamdată arată cine ești; dashboard-urile fiecărui tip de cont vin ulterior.
-export default function AccountPage({ section = "dashboard" }: { section?: "dashboard" | "campaigns" }) {
+export default function AccountPage({ section = "dashboard" }: { section?: "dashboard" | "campaigns" | "workspace" }) {
     const { user, loading, signOut } = useAuth();
     const navigate = useNavigate();
     const { t, apiError } = useI18n();
@@ -20,7 +22,9 @@ export default function AccountPage({ section = "dashboard" }: { section?: "dash
     if (loading) return <FullDashboardSkeleton />;
     if (!user) return <Navigate to="/login" replace />;
     // influencerii au dashboard propriu; sponsorii și festivalele au deocamdată doar pagina simplă de mai jos
-    if (user.organization.type === "CREATOR") return <InfluencerDashboardPage />;
+    // pagina unei campanii (clipuri, aprobări, rapoarte) e aceeași pentru brand și influencer
+    if (section === "workspace" && user.organization.type !== "FESTIVAL") return <CampaignWorkspacePage />;
+    if (user.organization.type === "CREATOR") return section === "campaigns" ? <InfluencerCampaignsPage /> : <InfluencerDashboardPage />;
     // brandurile au dashboard și tab-ul de campanii (oferte)
     if (user.organization.type === "BRAND") return section === "campaigns" ? <SponsorCampaignsPage /> : <SponsorDashboardPage />;
 

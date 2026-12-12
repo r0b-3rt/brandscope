@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 
 const svg = { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
 
@@ -66,17 +66,15 @@ import { useI18n } from "../../i18n/LanguageContext";
 
 type Key = "dashboard" | "campanii" | "mesaje" | "cont";
 
-// `links` = secțiunile care duc undeva; `current` = secțiunea deschisă acum
-export default function IconRail({ name, role, onSignOut, links = {}, current = "dashboard" }: { name: string; role: string; onSignOut: () => void; links?: Partial<Record<Key, string>>; current?: Key }) {
+export default function IconRail({ name, role, onSignOut }: { name: string; role: string; onSignOut: () => void }) {
     const { t } = useI18n();
-    const SECTIONS: { key: Key; label: string; active: boolean; to?: string }[] = (
-        [
-            ["dashboard", t.rail.dashboard],
-            ["campanii", t.rail.campaigns],
-            ["mesaje", t.rail.messages],
-            ["cont", t.rail.account],
-        ] as [Key, string][]
-    ).map(([key, label]) => ({ key, label, active: key === current, to: links[key] }));
+    // `to` = secțiune gata (link, activă după pagina curentă); fără `to` = „în curând”
+    const SECTIONS: { key: Key; label: string; to?: string; end?: boolean }[] = [
+        { key: "dashboard", label: t.rail.dashboard, to: "/", end: true },
+        { key: "campanii", label: t.rail.campaigns, to: "/cont/campanii" },
+        { key: "mesaje", label: t.rail.messages },
+        { key: "cont", label: t.rail.account },
+    ];
     return (
         <aside className="hidden lg:sticky lg:top-5 lg:flex lg:h-[calc(100svh-2.5rem)] lg:flex-col lg:items-center lg:justify-between lg:self-start lg:rounded-3xl lg:border lg:border-paper/15 lg:py-4">
             {/* profil */}
@@ -89,24 +87,33 @@ export default function IconRail({ name, role, onSignOut, links = {}, current = 
 
             {/* secțiunile */}
             <nav aria-label={t.rail.dashboard} className="flex flex-col gap-2">
-                {SECTIONS.map(s => {
-                    const cls = `${item} outline-none ${s.active ? "border border-paper/25 bg-paper/10 text-paper" : s.to ? "text-paper/60 hover:bg-paper/5 hover:text-paper focus-visible:text-paper" : "text-paper/40 hover:bg-paper/5 hover:text-paper/70 focus-visible:text-paper/70"}`;
-                    const body = (
-                        <>
+                {SECTIONS.map(s =>
+                    s.to ? (
+                        <NavLink
+                            key={s.key}
+                            to={s.to}
+                            end={s.end}
+                            aria-label={s.label}
+                            className={({ isActive }) =>
+                                `${item} outline-none ${isActive ? "border border-paper/25 bg-paper/10 text-paper" : "text-paper/60 hover:bg-paper/5 hover:text-paper focus-visible:text-paper"}`
+                            }
+                        >
                             {ICONS[s.key]}
-                            <Tip>{s.active || s.to ? s.label : `${s.label} · ${t.rail.soon}`}</Tip>
-                        </>
-                    );
-                    return s.to ? (
-                        <Link key={s.key} to={s.to} aria-label={s.label} aria-current={s.active ? "page" : undefined} className={cls}>
-                            {body}
-                        </Link>
+                            <Tip>{s.label}</Tip>
+                        </NavLink>
                     ) : (
-                        <span key={s.key} tabIndex={0} aria-label={`${s.label} (${t.rail.soon})`} aria-current={s.active ? "page" : undefined} aria-disabled={!s.active} className={cls}>
-                            {body}
+                        <span
+                            key={s.key}
+                            tabIndex={0}
+                            aria-label={`${s.label} (${t.rail.soon})`}
+                            aria-disabled
+                            className={`${item} outline-none text-paper/40 hover:bg-paper/5 hover:text-paper/70 focus-visible:text-paper/70`}
+                        >
+                            {ICONS[s.key]}
+                            <Tip>{`${s.label} · ${t.rail.soon}`}</Tip>
                         </span>
-                    );
-                })}
+                    ),
+                )}
             </nav>
 
             {/* deconectare */}

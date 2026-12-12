@@ -20,7 +20,7 @@ export interface SponsorDashboard {
 
 export interface SponsorDeliverable {
     creatorId: string;
-    slots: { platform: Platform; count: number; notStartedCount: number; videos: { id: string; status: string; state: string }[] }[];
+    slots: { platform: Platform; count: number; notStartedCount: number; videos: { id: string; slotNumber: number; version: number; status: string; state: string }[] }[];
     deadline: string;
     fee: number;
     expectedViews: number;
@@ -31,6 +31,8 @@ export interface SponsorDeliverable {
     respondedAt: string | null;
     declineReason: string | null;
     completedAt: string | null;
+    history: { type: string; at: string; by: "BRAND" | "CREATOR" | "SYSTEM"; reason: string | null; fee: number | null; deadline: string | null }[];
+    trackingLink: { code: string; path: string; url?: string; clicks: number; discountCode: string | null } | null;
     actions: string[];
 }
 
@@ -95,6 +97,13 @@ export interface CampaignInput {
     deliverables: { creatorId: string; slots: { platform: Platform; count: number }[]; deadline: string; fee: number; expectedViews: number }[];
     publish: boolean;
 }
+
+// Aceeași campanie văzută de influencer: aceleași chei, dar fără datele comerciale ale brandului (null).
+export type CampaignDetail = Omit<SponsorCampaign, "budget" | "cpm" | "summary"> & {
+    budget: number | null;
+    cpm: number | null;
+    summary: Partial<SponsorCampaign["summary"]> | Record<string, number | null>;
+};
 
 export const getSponsorDashboard = () => api<SponsorDashboard>("get", "/sponsor/dashboard");
 export const getSponsorCampaigns = () => api<SponsorCampaign[]>("get", "/sponsor/campaigns?limit=100");

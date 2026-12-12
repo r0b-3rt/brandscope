@@ -11,20 +11,48 @@ import type { ReportFacts } from "./reports.types.js";
 
 type ReportRecord = Report & { _id: Types.ObjectId };
 
+/** Cifrele principale ale unui raport gata, pentru liste (fără să încarce tot raportul). */
+const SUMMARY_FIELDS = "campaignId submissionId milestone status score scheduledFor createdAt error";
+const HIGHLIGHT_FIELDS = "data.metrics.views data.engagementRate data.ads.label data.source data.asOf";
+type Highlights = { metrics?: { views?: number | null }; engagementRate?: number | null; ads?: { label?: string | null }; source?: string | null; asOf?: Date };
+
 export function reportSummary(report: ReportRecord) {
+  const data = report.status === "READY" ? report.data as Highlights | null : null;
   return {
     id: String(report._id), campaignId: String(report.campaignId),
     submissionId: report.submissionId ? String(report.submissionId) : null,
     milestone: report.milestone, status: report.status, score: report.score ?? null,
     scheduledFor: report.scheduledFor ?? null, createdAt: report.createdAt, error: report.error ?? null,
+    highlights: data ? {
+      views: data.metrics?.views ?? null,
+      engagementRate: data.engagementRate ?? null,
+      adsLabel: data.ads?.label ?? null,
+      source: data.source ?? null,
+      asOf: data.asOf ?? null,
+    } : null,
   };
+}
+
+/**
+ * Rapoartele postărilor proprii ale influencerului, într-o campanie în care e invitat.
+ * Doar rezumatul și cifrele principale (raportul complet și PDF-ul rămân ale brandului).
+ */
+export async function listCreatorReports(creatorId: string, campaignId: string) {
+  if (!await CampaignModel.exists({ _id: campaignId, "deliverables.creatorId": creatorId, status: { $ne: "DRAFT" } })) {
+    throw notFound("Campania nu există.");
+  }
+  const own = await SubmissionModel.distinct("_id", { campaignId, creatorId });
+  const reports = await ReportModel.find({ type: "CAMPAIGN", campaignId, submissionId: { $in: own } })
+    .select(`${SUMMARY_FIELDS} ${HIGHLIGHT_FIELDS}`)
+    .sort({ createdAt: -1, _id: -1 }).limit(100).lean();
+  return reports.map(reportSummary);
 }
 
 export async function listReports(brandId: string, campaignId: string, pagination: Pagination) {
   if (!await CampaignModel.exists({ _id: campaignId, brandId })) throw notFound("Campania nu există.");
   const filter = { type: "CAMPAIGN", brandId, campaignId };
   const [results, total] = await Promise.all([
-    ReportModel.find(filter).select("-data").sort({ createdAt: -1, _id: -1 })
+    ReportModel.find(filter).select(`${SUMMARY_FIELDS} ${HIGHLIGHT_FIELDS}`).sort({ createdAt: -1, _id: -1 })
       .skip(toSkip(pagination)).limit(pagination.limit).lean(),
     ReportModel.countDocuments(filter),
   ]);
