@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { errorMessage } from "../../lib/api";
 import { formatDayLong, formatNumber, formatScore } from "../../lib/format";
 import { PLATFORM_LABEL } from "../../lib/influencer";
 import type { Platform } from "../../lib/influencer";
 import type { CampaignDetail } from "../../lib/sponsor";
 import {
-    MILESTONE_LABEL, approveClip, draftFeedback, generateReport, getSubmission, markPosted, reportPdfUrl, requestChanges, sendClip, uploadClip,
+    approveClip, draftFeedback, generateReport, getDataMode, getSubmission, markPosted, reportPdfUrl, reportTitle, requestChanges, sendClip, uploadClip,
 } from "../../lib/workspace";
-import type { ReportSummary, Role, Submission } from "../../lib/workspace";
+import type { Horizon, ReportSummary, Role, Submission } from "../../lib/workspace";
 import Card from "../dashboard/Card";
 import ClipReview from "./ClipReview";
 
@@ -92,19 +93,34 @@ function UploadBox({ campaignId, platform, slotNumber, label, onUploaded }: { ca
     );
 }
 
+// modul demo (fără date reale de la platforme): o singură întrebare pe pagină
+let dataModeCache: Promise<string> | null = null;
+const dataMode = () => (dataModeCache ??= getDataMode().catch(() => "live"));
+
+const HORIZONS: { value: Horizon; label: string; hint: string }[] = [
+    { value: "NOW", label: "Acum", hint: "cifrele de până acum" },
+    { value: "24H", label: "Simulează 24 de ore", hint: "cum arată postarea după o zi" },
+    { value: "7D", label: "Simulează 7 zile", hint: "raportul final, după o săptămână" },
+];
+
 function Reports({ role, reports, campaignId, submissionId, onCreated }: { role: Role; reports: ReportSummary[]; campaignId: string; submissionId: string; onCreated: () => void }) {
-    const [busy, setBusy] = useState(false);
+    const [busy, setBusy] = useState<Horizon | null>(null);
     const [error, setError] = useState("");
-    const create = async () => {
-        setBusy(true);
+    const [demo, setDemo] = useState(false);
+    useEffect(() => {
+        if (role === "BRAND") void dataMode().then(m => setDemo(m === "mock"));
+    }, [role]);
+
+    const create = async (horizon: Horizon) => {
+        setBusy(horizon);
         setError("");
         try {
-            await generateReport(campaignId, submissionId);
+            await generateReport(campaignId, submissionId, horizon);
             onCreated();
         } catch (e) {
             setError(errorMessage(e));
         } finally {
-            setBusy(false);
+            setBusy(null);
         }
     };
 
@@ -113,11 +129,25 @@ function Reports({ role, reports, campaignId, submissionId, onCreated }: { role:
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-semibold">Rapoarte</p>
                 {role === "BRAND" && (
-                    <button type="button" disabled={busy} onClick={() => void create()} className={secondary}>
-                        {busy ? "Se pune în coadă…" : "Generează raport acum"}
-                    </button>
+                    <div className="flex flex-wrap gap-2">
+                        {(demo ? HORIZONS : HORIZONS.slice(0, 1)).map(h => (
+                            <button
+                                key={h.value}
+                                type="button"
+                                title={h.hint}
+                                disabled={busy !== null}
+                                onClick={() => void create(h.value)}
+                                className={h.value === "7D" ? primary : secondary}
+                            >
+                                {busy === h.value ? "Se generează…" : h.value === "NOW" ? (demo ? "Raport acum" : "Generează raport acum") : h.label}
+                            </button>
+                        ))}
+                    </div>
                 )}
             </div>
+            {role === "BRAND" && demo && (
+                <p className="text-xs text-paper/50">Contul nu e conectat la platformă, așa că cifrele vin dintr-un scenariu simulat ales pentru această postare.</p>
+            )}
             {reports.length === 0 ? (
                 <p className="text-sm text-paper/50">Rapoartele apar automat la 24 de ore și la 7 zile după postare.</p>
             ) : (
@@ -125,14 +155,23 @@ function Reports({ role, reports, campaignId, submissionId, onCreated }: { role:
                     {reports.map(r => (
                         <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
                             <div>
-                                <p className="text-sm font-medium">{MILESTONE_LABEL[r.milestone]}</p>
+                                <p className="text-sm font-medium">
+                                    {r.status === "READY" ? (
+                                        <Link to={`/cont/rapoarte/${r.id}`} className="underline decoration-paper/30 underline-offset-4 hover:decoration-accent">
+                                            {reportTitle(r)}
+                                        </Link>
+                                    ) : (
+                                        reportTitle(r)
+                                    )}
+                                    {r.highlights?.scenario && <span className="ml-2 rounded-full bg-paper/10 px-2 py-0.5 text-xs font-normal text-paper/70">{r.highlights.scenario}</span>}
+                                </p>
                                 <p className="text-xs text-paper/50">
                                     {r.status === "READY"
                                         ? [
                                               r.highlights?.views != null && `${formatNumber(r.highlights.views)} vizualizări`,
                                               r.highlights?.engagementRate != null && `engagement ${(r.highlights.engagementRate * 100).toFixed(1).replace(".", ",")}%`,
                                               r.highlights?.adsLabel && `${r.highlights.adsLabel} față de reclame`,
-                                              r.highlights?.source && r.highlights.source !== "REAL" && "date de exemplu",
+                                              r.highlights?.source && r.highlights.source !== "REAL" && !r.highlights.scenario && "date de exemplu",
                                           ]
                                               .filter(Boolean)
                                               .join(" · ")
@@ -149,6 +188,11 @@ function Reports({ role, reports, campaignId, submissionId, onCreated }: { role:
                                         {formatScore(r.score)}
                                         <span className="text-sm text-paper/40">/10</span>
                                     </span>
+                                )}
+                                {r.status === "READY" && (
+                                    <Link to={`/cont/rapoarte/${r.id}`} className="rounded-full bg-accent px-3 py-1.5 text-xs font-semibold text-midnight hover:opacity-90">
+                                        Vezi raportul
+                                    </Link>
                                 )}
                                 {role === "BRAND" && r.status === "READY" && (
                                     <a href={reportPdfUrl(r.id)} className="rounded-full border border-paper/20 px-3 py-1.5 text-xs font-medium hover:border-accent">

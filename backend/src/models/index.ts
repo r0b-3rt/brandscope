@@ -15,6 +15,7 @@ export { OrganizationModel } from "../modules/organizations/organizations.model.
 export { ReportModel } from "../modules/reports/reports.model.js";
 export { SalesUploadModel } from "../modules/sales-data/salesUploads.model.js";
 export { SensorCountModel } from "../modules/sensors/sensorCounts.model.js";
+export { PerformanceScenarioModel } from "../modules/simulation/performanceScenarios.model.js";
 export { SubmissionModel } from "../modules/submissions/submissions.model.js";
 export { TrackingLinkModel } from "../modules/tracking/trackingLinks.model.js";
 export { UserModel } from "../modules/users/users.model.js";
@@ -33,6 +34,7 @@ import { OrganizationModel } from "../modules/organizations/organizations.model.
 import { ReportModel } from "../modules/reports/reports.model.js";
 import { SalesUploadModel } from "../modules/sales-data/salesUploads.model.js";
 import { SensorCountModel } from "../modules/sensors/sensorCounts.model.js";
+import { PerformanceScenarioModel } from "../modules/simulation/performanceScenarios.model.js";
 import { SubmissionModel } from "../modules/submissions/submissions.model.js";
 import { TrackingLinkModel } from "../modules/tracking/trackingLinks.model.js";
 import { UserModel } from "../modules/users/users.model.js";
@@ -55,6 +57,7 @@ export const allModels = [
   TrackingLinkModel,
   MessageModel,
   ContactMessageModel,
+  PerformanceScenarioModel,
 ] as const;
 
 /** Creează/actualizează indexurile din scheme și le șterge pe cele care nu mai există în cod. */

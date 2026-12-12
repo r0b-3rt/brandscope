@@ -7,6 +7,7 @@ import { connectRedis, disconnectRedis } from "./config/redis.js";
 import { startReportWorker } from "./jobs/queues/report.queue.js";
 import { startCampaignLifecycle } from "./modules/campaigns/campaignLifecycle.service.js";
 import { startVideoAnalysisWorker } from "./jobs/workers/index.js";
+import { ensureScenarios } from "./modules/simulation/simulation.service.js";
 import { attachRealtime, closeRealtime } from "./realtime/socket.js";
 
 async function main() {
@@ -16,7 +17,10 @@ async function main() {
 
   // Pornim chiar dacă bazele lipsesc: /api/health arată ce nu merge, iar Mongo/Redis se reconectează singure.
   await Promise.all([
-    connectDatabase().catch((err: Error) =>
+    connectDatabase().then(async () => {
+      // Scenariile de performanță din modul demo (le adaugă doar pe cele lipsă).
+      if (env.DATA_MODE === "mock") await ensureScenarios();
+    }).catch((err: Error) =>
       logger.error({ err: err.message }, "MongoDB nu răspunde. Ai pornit `docker compose up -d`?"),
     ),
     connectRedis().catch((err: Error) =>

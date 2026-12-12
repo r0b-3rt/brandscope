@@ -1,3 +1,4 @@
+import { ensureScenarios } from "../../modules/simulation/simulation.service.js";
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Types } from "mongoose";
@@ -450,6 +451,7 @@ export interface SeedOptions {
 export async function runDemoSeed({ now = new Date(), storageDir = DEFAULT_STORAGE_DIR }: SeedOptions = {}): Promise<SeedSummary> {
   const rnd: Random = createRandom();
   const removed = await removeDemoData();
+  await ensureScenarios();
 
   // ---------- Conturi ----------
   const passwordHash = await hashSecret(DEMO_PASSWORD);
