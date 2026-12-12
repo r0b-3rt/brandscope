@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 vi.mock("../../src/config/database.js", () => ({ pingDatabase: vi.fn(async () => true) }));
-vi.mock("../../src/config/redis.js", () => ({ pingRedis: vi.fn(async () => true) }));
+vi.mock("../../src/config/redis.js", () => ({ pingRedis: vi.fn(async () => true), redisEnabled: true }));
 
 const { createApp } = await import("../../src/app.js");
 const { pingDatabase } = await import("../../src/config/database.js");

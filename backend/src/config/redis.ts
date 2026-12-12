@@ -5,7 +5,10 @@ import { logger } from "./logger.js";
 let client: Redis | null = null;
 
 /** Conexiune comună. `maxRetriesPerRequest: null` e cerut de BullMQ. */
+export const redisEnabled = Boolean(env.REDIS_URL);
+
 export function getRedis(): Redis {
+  if (!env.REDIS_URL) throw new Error("REDIS_URL lipsește din backend/.env");
   if (!client) {
     client = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null, lazyConnect: true });
     let lastError = "";
@@ -23,6 +26,10 @@ export function getRedis(): Redis {
 }
 
 export async function connectRedis(): Promise<void> {
+  if (!redisEnabled) {
+    logger.info("Redis dezactivat (REDIS_URL gol). Joburile în fundal vor cere Redis mai târziu.");
+    return;
+  }
   const redis = getRedis();
   if (redis.status === "wait") await redis.connect();
 }

@@ -1,5 +1,4 @@
 import type { ErrorRequestHandler } from "express";
-import { MulterError } from "multer";
 import { ZodError } from "zod";
 import { logger } from "../../config/logger.js";
 import { AppError } from "../errors/AppError.js";
@@ -14,11 +13,6 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     appError = err;
   } else if (err instanceof ZodError) {
     appError = new AppError(400, ErrorCode.VALIDATION_ERROR, "Datele trimise nu sunt valide.", zodDetails(err));
-  } else if (err instanceof MulterError) {
-    appError =
-      err.code === "LIMIT_FILE_SIZE"
-        ? new AppError(413, ErrorCode.PAYLOAD_TOO_LARGE, "Fișierul este prea mare.")
-        : new AppError(400, ErrorCode.BAD_REQUEST, "Fișierul nu a putut fi încărcat.");
   } else if (isBodyParserError(err)) {
     appError =
       err.type === "entity.too.large"

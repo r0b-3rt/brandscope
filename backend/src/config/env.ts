@@ -16,7 +16,11 @@ export const envSchema = z.object({
   DATA_MODE: z.enum(["mock", "live"]).default("mock"),
 
   MONGO_URI: z.string().regex(/^mongodb(\+srv)?:\/\//, "trebuie să înceapă cu mongodb:// sau mongodb+srv://"),
-  REDIS_URL: z.string().regex(/^rediss?:\/\//, "trebuie să înceapă cu redis:// sau rediss://"),
+  // Opțional până la etapa cu joburi în fundal (analiză video, rapoarte).
+  REDIS_URL: z.preprocess(
+    emptyToUndefined,
+    z.string().regex(/^rediss?:\/\//, "trebuie să înceapă cu redis:// sau rediss://").optional(),
+  ),
 
   JWT_SECRET: hex32Bytes,
   TOKEN_ENCRYPTION_KEY: hex32Bytes,

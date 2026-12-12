@@ -1,18 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { pinoHttp } from "pino-http";
+import type { RequestHandler } from "express";
 import { logger } from "../../config/logger.js";
 
-export const requestLogger = pinoHttp({
-  logger,
-  genReqId: (req, res) => {
-    const id = (req.headers["x-request-id"] as string | undefined) ?? randomUUID();
-    res.setHeader("x-request-id", id);
-    return id;
-  },
-  customLogLevel: (_req, res, err) => (err || res.statusCode >= 500 ? "error" : res.statusCode >= 400 ? "warn" : "info"),
-  autoLogging: { ignore: (req) => req.url === "/api/health" },
-  serializers: {
-    req: (req: { method: string; url: string }) => ({ method: req.method, url: req.url }),
-    res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
-  },
-});
+export const requestLogger: RequestHandler = (req, res, next) => {
+  const id = req.get("x-request-id") ?? randomUUID();
+  res.setHeader("x-request-id", id);
+  if (req.originalUrl === "/api/health") return next();
+  const start = process.hrtime.bigint();
+  res.on("finish", () => {
+    const ms = Number(process.hrtime.bigint() - start) / 1e6;
+    const level = res.statusCode >= 500 ? "error" : res.statusCode >= 400 ? "warn" : "info";
+    logger[level]({ id, method: req.method, url: req.originalUrl, status: res.statusCode, ms: Math.round(ms) }, "cerere");
+  });
+  next();
+};
