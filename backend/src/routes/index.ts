@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { adminRouter } from "../modules/admin/admin.routes.js";
+import { liveRouter } from "../modules/live/live.routes.js";
 import { authRouter } from "../modules/auth/auth.routes.js";
 import { sponsorRouter } from "../modules/campaigns/campaigns.routes.js";
 import { festivalRouter } from "../modules/festival/festival.routes.js";
@@ -22,3 +23,4 @@ apiRouter.use("/sponsor", sponsorRouter);
 apiRouter.use("/influencer", influencerRouter);
 apiRouter.use("/festival", festivalRouter);
 apiRouter.use("/admin", adminRouter);
+apiRouter.use("/live", liveRouter);

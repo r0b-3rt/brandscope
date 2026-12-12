@@ -1,3 +1,4 @@
+import { emitLivePost } from "../../realtime/socket.js";
 import { env } from "../../config/env.js";
 import { badRequest, conflict, notFound } from "../../core/errors/httpErrors.js";
 import { pickScenario } from "../simulation/simulation.service.js";
@@ -107,6 +108,7 @@ export async function markSubmissionPosted(id: string, creatorId: string, input:
   );
   if (updated) {
     await markDeliverableCompleted(String(updated.campaignId), creatorId).catch(() => undefined);
+    await announceLivePost(updated).catch(() => undefined);
     return updated;
   }
   const current = await ownSubmission(id, creatorId);
@@ -146,4 +148,15 @@ async function simulationFor() {
   if (env.DATA_MODE !== "mock") return {};
   const scenario = await pickScenario();
   return scenario ? { simulation: { scenarioKey: scenario.key, assignedAt: new Date() } } : {};
+}
+
+/** Dacă postarea e dintr-o campanie legată de un festival, apare imediat în live-ul festivalului. */
+async function announceLivePost(submission: { _id: unknown; campaignId: unknown; creatorId: unknown; platform: string; postLinks: { url: string; postedAt: Date }[] }) {
+  const campaign = await CampaignModel.findById(submission.campaignId).select("festivalId").lean();
+  const post = submission.postLinks[0];
+  if (!campaign?.festivalId || !post) return;
+  emitLivePost(String(campaign.festivalId), {
+    submissionId: String(submission._id), creatorId: String(submission.creatorId), campaignId: String(submission.campaignId),
+    platform: submission.platform, postedAt: post.postedAt, url: post.url,
+  });
 }

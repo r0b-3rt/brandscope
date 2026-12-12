@@ -10,9 +10,10 @@ import {
   assertOwnStand, describeFestivalReport, festivalAccount, festivalDashboard, festivalInfluencers, festivalMembers,
   festivalSponsors, getFestivalReport, updateFestivalAccount, updateFestivalMember,
 } from "./festival.service.js";
-import { addMemberSchema, idParamsSchema, standParamsSchema, trafficQuerySchema, updateFestivalAccountSchema, updateMemberSchema } from "./festival.schema.js";
+import { addMemberSchema, brandSearchSchema, createStandSchema, idParamsSchema, standParamsSchema, updateStandSchema, trafficQuerySchema, updateFestivalAccountSchema, updateMemberSchema } from "./festival.schema.js";
 import { createStandReport } from "./standReport.service.js";
 import { addFestivalMember } from "../organizations/festivalAccounts.service.js";
+import { createStand, listStands, rotateSensorKey, searchBrands, updateStand } from "./stands.service.js";
 
 export const festivalRouter = Router();
 const org = (req: Parameters<typeof getAuth>[0]) => getAuth(req).organizationId;
@@ -32,6 +33,21 @@ festivalRouter.post("/members", requireOwner, validate({ body: addMemberSchema }
 });
 festivalRouter.patch("/members/:id", requireOwner, validate({ params: idParamsSchema, body: updateMemberSchema }), async (req, res) => {
   sendData(res, await updateFestivalMember(org(req), res.locals.params.id, req.body.canViewStats));
+});
+
+// Standurile (câte un ESP32 fiecare): toți membrii le văd; doar adminul festivalului le creează și le schimbă.
+festivalRouter.get("/stands", async (req, res) => sendData(res, await listStands(org(req))));
+festivalRouter.get("/brands", validate({ query: brandSearchSchema }), async (_req, res) => {
+  sendData(res, await searchBrands((res.locals.query as { q?: string }).q));
+});
+festivalRouter.post("/stands", requireOwner, validate({ body: createStandSchema }), async (req, res) => {
+  sendData(res, await createStand(org(req), req.body), 201);
+});
+festivalRouter.patch("/stands/:standId", requireOwner, validate({ params: standParamsSchema, body: updateStandSchema }), async (req, res) => {
+  sendData(res, await updateStand(org(req), res.locals.params.standId, req.body));
+});
+festivalRouter.post("/stands/:standId/sensor-key", requireOwner, validate({ params: standParamsSchema }), async (req, res) => {
+  sendData(res, await rotateSensorKey(org(req), res.locals.params.standId));
 });
 
 // Statisticile cer canViewStats.

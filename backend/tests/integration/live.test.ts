@@ -46,6 +46,9 @@ describe.runIf(available)("festival și live", () => {
   beforeAll(async () => {
     await connectTestDb("live");
     await runDemoSeed({ now: new Date(), storageDir });
+    // Traficul demo merge până în ultima oră a zilei de ieri; după miezul nopții ar intra în fereastra de 15 minute
+    // a hărții. Testele de mai jos trimit ele traficul recent, deci scoatem ce a pus seed-ul în ultimele 4 ore.
+    await SensorCountModel.deleteMany({ minute: { $gte: new Date(Date.now() - 4 * 3_600_000) } });
     ownerToken = await bearerToken("festival@demo.brandscope.ro");
     owner = `Bearer ${ownerToken}`;
     member = `Bearer ${await bearerToken("coleg.festival@demo.brandscope.ro")}`;

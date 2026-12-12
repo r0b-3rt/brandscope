@@ -7,10 +7,12 @@ import { resolveAuth } from "../core/middleware/authenticate.js";
 import type { AuthContext } from "../core/types/express.js";
 import { heatmap } from "../modules/live/live.service.js";
 import { StandModel } from "../modules/live/stands.model.js";
+import { liveRole } from "../modules/live/liveAccess.js";
 
 /**
- * Camere: `festival:<id>` (conturile festivalului cu acces la statistici) și `stand:<id>`
- * (festivalul sau brandul care deține standul). Evenimente: `traffic:update`, `heatmap:update`.
+ * Camere: `festival:<id>` (conturile festivalului cu acces la statistici), `stand:<id>`
+ * (festivalul sau brandul care deține standul) și `live:<festivalId>` (live-ul comun: festival, branduri,
+ * ambasadori, admini; vezi liveAccess.ts). Evenimente: `traffic:update`, `heatmap:update`, `post:new`.
  */
 let io: Server | null = null;
 const heatmapTimers = new Map<string, NodeJS.Timeout>();
@@ -51,6 +53,16 @@ export function attachRealtime(server: HttpServer): Server {
       if (ok) await socket.join(`stand:${standId}`);
       if (typeof ack === "function") ack({ ok });
     });
+    // live-ul comun al unui festival (aceleași date pentru toți participanții)
+    socket.on("live:join", async (festivalId: unknown, ack?: (r: { ok: boolean }) => void) => {
+      const ok = typeof festivalId === "string" && /^[a-f0-9]{24}$/i.test(festivalId)
+        && (await liveRole(auth, festivalId).then(() => true, () => false));
+      if (ok) await socket.join(`live:${festivalId}`);
+      if (typeof ack === "function") ack({ ok });
+    });
+    socket.on("live:leave", (festivalId: unknown) => {
+      if (typeof festivalId === "string") void socket.leave(`live:${festivalId}`);
+    });
     socket.on("stand:leave", (standId: unknown) => {
       if (typeof standId === "string") void socket.leave(`stand:${standId}`);
     });
@@ -75,12 +87,17 @@ export interface TrafficPoint {
 /** Trimite minutele noi și, cel mult o dată pe secundă per festival, harta recalculată. */
 export function emitTraffic(festivalId: string, standId: string, points: TrafficPoint[]): void {
   if (!io) return;
-  io.to(`festival:${festivalId}`).to(`stand:${standId}`).emit("traffic:update", { standId, points });
+  io.to(`festival:${festivalId}`).to(`stand:${standId}`).to(`live:${festivalId}`).emit("traffic:update", { standId, points });
   if (heatmapTimers.has(festivalId)) return;
   heatmapTimers.set(festivalId, setTimeout(() => {
     heatmapTimers.delete(festivalId);
     heatmap(festivalId)
-      .then((data) => io?.to(`festival:${festivalId}`).emit("heatmap:update", data))
+      .then((data) => io?.to(`festival:${festivalId}`).to(`live:${festivalId}`).emit("heatmap:update", data))
       .catch((error: unknown) => logger.warn({ error: String(error) }, "Harta de trafic nu a putut fi trimisă."));
   }, HEATMAP_THROTTLE_MS));
+}
+
+/** Un ambasador a postat un clip dintr-o campanie a festivalului: toți cei din live îl văd imediat. */
+export function emitLivePost(festivalId: string, post: { submissionId: string; creatorId: string; campaignId: string; platform: string; postedAt: Date; url: string }): void {
+  io?.to(`festival:${festivalId}`).to(`live:${festivalId}`).emit("post:new", post);
 }

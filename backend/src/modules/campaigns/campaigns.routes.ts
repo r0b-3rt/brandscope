@@ -4,6 +4,7 @@ import { authorize } from "../../core/middleware/authorize.js";
 import { validate } from "../../core/middleware/validate.js";
 import { sponsorAiRouter } from "../ai/ai.routes.js";
 import { sponsorMessageRouter } from "../messages/messages.routes.js";
+import { sponsorFestivalRouter } from "../live/live.routes.js";
 import { sponsorSearchRouter } from "../search/search.routes.js";
 import { sponsorSalesRouter } from "../sales-data/sales-data.routes.js";
 import { sponsorReportRouter } from "../reports/reports.routes.js";
@@ -28,6 +29,7 @@ sponsorRouter.use("/messages", sponsorMessageRouter);
 sponsorRouter.use("/ai", sponsorAiRouter);
 sponsorRouter.use("/sales", sponsorSalesRouter);
 sponsorRouter.use(sponsorSearchRouter);
+sponsorRouter.use(sponsorFestivalRouter);
 sponsorRouter.get("/dashboard", controller.sponsorDashboard);
 
 // Campanii: doar brandul le creează și le gestionează.

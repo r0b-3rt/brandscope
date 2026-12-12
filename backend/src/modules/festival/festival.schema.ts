@@ -38,3 +38,26 @@ export const addMemberSchema = z.object({
   email: z.email("Emailul nu e valid.").trim().toLowerCase().max(254),
   canViewStats: z.boolean().default(true),
 }).strict();
+
+const position = z.number().min(0, "Poziția e între 0 și 1.").max(1, "Poziția e între 0 și 1.");
+/** Taxa standului, în bani. */
+const fee = z.number().int().min(0).max(1_000_000_000_00);
+
+export const createStandSchema = z.object({
+  brandId: objectIdSchema,
+  name: z.string().trim().min(2).max(120),
+  x: position,
+  y: position,
+  fee: fee.optional(),
+}).strict();
+
+export const updateStandSchema = z.object({
+  name: z.string().trim().min(2).max(120).optional(),
+  x: position.optional(),
+  y: position.optional(),
+  fee: fee.optional(),
+  /** Din numărătoare manuală: estimare = semnale × calibration. */
+  calibration: z.number().min(0.01).max(100).optional(),
+}).strict().refine((v) => Object.keys(v).length > 0, "Trimite cel puțin un câmp.");
+
+export const brandSearchSchema = z.object({ q: z.string().trim().max(80).optional() });
