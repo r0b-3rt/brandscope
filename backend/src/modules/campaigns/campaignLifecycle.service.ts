@@ -8,13 +8,11 @@ import {
 } from "../../integrations/email/mailer.js";
 import { MembershipModel } from "../organizations/memberships.model.js";
 import { OrganizationModel } from "../organizations/organizations.model.js";
-import { SubmissionModel } from "../submissions/submissions.model.js";
 import { ensureTrackingLink } from "../tracking/trackingLinks.service.js";
 import { UserModel } from "../users/users.model.js";
 import { editableFields } from "./campaignForm.js";
 import {
-  type Campaign, CampaignModel, type CampaignStatus, type Deliverable, type DeliverableStatus,
-  REINVITABLE_STATUSES, RESERVING_STATUSES, deliverableStatus,
+  type Campaign, CampaignModel, type Deliverable, REINVITABLE_STATUSES, RESERVING_STATUSES, deliverableStatus,
 } from "./campaigns.model.js";
 import type { CreateCampaignInput, DeliverableInput, UpdateCampaignInput } from "./campaigns.schema.js";
 import { getCampaign } from "./campaigns.service.js";
@@ -173,7 +171,8 @@ export async function publishCampaign(id: string, brandId: string) {
     deliverables,
   } }, { runValidators: true });
   if (result.modifiedCount) {
-    for (const d of drafts) notifyInvitation({ ...campaign, deliverables }, String(d.creatorId));
+    const published = await CampaignModel.findById(id).lean();
+    if (published) for (const d of drafts) notifyInvitation(published, String(d.creatorId));
   }
   return getCampaign(id, brandView(brandId));
 }
@@ -465,7 +464,3 @@ function notifyBrand(campaign: { _id: unknown; brandId: unknown }, mail: { headi
     }
   })(), "campaign-brand-update");
 }
-
-/** Pentru teste. */
-export const _internal = { reservedBudget, SubmissionModel };
-export type { CampaignStatus, DeliverableStatus };

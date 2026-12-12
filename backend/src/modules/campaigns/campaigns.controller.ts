@@ -1,34 +1,62 @@
 import type { Request, Response } from "express";
 import { getAuth } from "../../core/middleware/authorize.js";
 import { sendData } from "../../core/utils/apiResponse.js";
-import type { Pagination } from "../../core/utils/pagination.js";
+import { CAMPAIGN_FORM } from "./campaignForm.js";
+import * as lifecycle from "./campaignLifecycle.service.js";
 import * as campaigns from "./campaigns.service.js";
-import type { CampaignOptions, CampaignParams } from "./campaigns.types.js";
+import type { CampaignList, CampaignOptions, CampaignParams, InvitationParams } from "./campaigns.types.js";
 
-function campaignScope(req: Request) {
+function viewer(req: Request): campaigns.CampaignViewer {
   const { organizationId, organizationType } = getAuth(req);
-  return organizationType === "BRAND"
-    ? { brandId: organizationId }
-    : { "deliverables.creatorId": organizationId };
+  return { role: organizationType === "BRAND" ? "BRAND" : "CREATOR", organizationId };
+}
+
+const params = (res: Response) => res.locals.params as CampaignParams;
+const brandId = (req: Request) => getAuth(req).organizationId;
+
+/** Definiția formularului: aceleași id-uri de câmp ca în cereri, răspunsuri și erori. */
+export function form(_req: Request, res: Response) {
+  sendData(res, CAMPAIGN_FORM);
 }
 
 export async function list(req: Request, res: Response) {
-  const { data, meta } = await campaigns.listCampaigns(campaignScope(req), res.locals.query as Pagination);
+  const { data, meta } = await campaigns.listCampaigns(viewer(req), res.locals.query as CampaignList);
   sendData(res, data, 200, meta);
 }
 
 export async function detail(req: Request, res: Response) {
-  const { id } = res.locals.params as CampaignParams;
-  sendData(res, await campaigns.getCampaign(id, campaignScope(req)));
+  sendData(res, await campaigns.getCampaign(params(res).id, viewer(req)));
 }
 
+// ---------- Sponsor ----------
+
 export async function create(req: Request, res: Response) {
-  sendData(res, await campaigns.createCampaign(getAuth(req).organizationId, req.body), 201);
+  sendData(res, await lifecycle.createCampaign(brandId(req), req.body), 201);
+}
+
+export async function update(req: Request, res: Response) {
+  sendData(res, await lifecycle.updateCampaign(params(res).id, brandId(req), req.body));
+}
+
+export async function publish(req: Request, res: Response) {
+  sendData(res, await lifecycle.publishCampaign(params(res).id, brandId(req)));
+}
+
+export async function cancel(req: Request, res: Response) {
+  sendData(res, await lifecycle.cancelCampaign(params(res).id, brandId(req), req.body?.reason));
+}
+
+export async function invite(req: Request, res: Response) {
+  sendData(res, await lifecycle.inviteCreator(params(res).id, brandId(req), req.body), 201);
+}
+
+export async function revoke(req: Request, res: Response) {
+  const { id, creatorId } = res.locals.params as InvitationParams;
+  sendData(res, await lifecycle.revokeInvitation(id, brandId(req), creatorId, req.body?.reason));
 }
 
 export async function updateCpm(req: Request, res: Response) {
-  const { id } = res.locals.params as CampaignParams;
-  sendData(res, await campaigns.updateCampaignCpm(id, getAuth(req).organizationId, req.body.cpm));
+  sendData(res, await campaigns.updateCampaignCpm(params(res).id, brandId(req), req.body.cpm));
 }
 
 export async function options(_req: Request, res: Response) {
@@ -37,15 +65,15 @@ export async function options(_req: Request, res: Response) {
 }
 
 export async function sponsorDashboard(req: Request, res: Response) {
-  sendData(res, await campaigns.sponsorDashboard(getAuth(req).organizationId));
+  sendData(res, await campaigns.sponsorDashboard(brandId(req)));
 }
 
+// ---------- Influencer ----------
+
 export async function acceptInvitation(req: Request, res: Response) {
-  const { id } = res.locals.params as CampaignParams;
-  sendData(res, await campaigns.respondToInvitation(id, getAuth(req).organizationId, "ACCEPTED"));
+  sendData(res, await lifecycle.respondToInvitation(params(res).id, getAuth(req).organizationId, "ACCEPTED"));
 }
 
 export async function declineInvitation(req: Request, res: Response) {
-  const { id } = res.locals.params as CampaignParams;
-  sendData(res, await campaigns.respondToInvitation(id, getAuth(req).organizationId, "DECLINED", req.body?.reason));
+  sendData(res, await lifecycle.respondToInvitation(params(res).id, getAuth(req).organizationId, "DECLINED", req.body?.reason));
 }
