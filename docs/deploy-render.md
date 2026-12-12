@@ -44,6 +44,7 @@ Atlas → **Security → Network Access** → **+ Add IP Address** → **Allow a
 Protecția rămâne userul cu parolă puternică și drepturi doar de citire/scriere.
 
 ## 3. Verifică
+- Verificarea platformei folosește `/api/health/live` (200 cât procesul trăiește).
 - Render → `brandscope-api` → sus e adresa, ex. `https://brandscope-api.onrender.com`.
 - Deschide `https://<adresa>/api/health`. Trebuie să vezi `"mongo":"up"` și `"redis":"up"`.
 - Dacă nu: Render → `brandscope-api` → **Logs**. Mesajele sunt în română (ex. ce variabilă lipsește).

@@ -9,7 +9,7 @@ services:
     dockerContext: ./backend
     region: frankfurt # aproape de România și de clusterul Atlas
     plan: starter # discul persistent nu există pe planul gratuit
-    healthCheckPath: /api/health
+    healthCheckPath: /api/health/live
     disk:
       name: brandscope-files
       mountPath: /data # clipuri, cadre, PDF-uri (STORAGE_DIR=/data în Dockerfile)
