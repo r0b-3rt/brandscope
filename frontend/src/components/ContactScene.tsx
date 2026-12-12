@@ -150,9 +150,12 @@ export default function ContactScene() {
                         >
                             <div
                                 data-fan
-                                className="pointer-events-auto invisible absolute left-1/2 top-0 aspect-[3/4] w-[clamp(7.5rem,18.8vw,24rem)] overflow-hidden rounded-2xl bg-paper shadow-2xl"
+                                className="group pointer-events-auto invisible absolute left-1/2 top-0 aspect-[3/4] w-[clamp(7.5rem,18.8vw,24rem)]"
                             >
-                                <FanCardArt index={i} />
+                                {/* la hover cartea se înclină 2,5° spre dreapta, în jurul centrului ei */}
+                                <div className="size-full origin-center overflow-hidden rounded-2xl bg-paper shadow-2xl transition-transform duration-300 ease-out group-hover:rotate-[2.5deg]">
+                                    <FanCardArt index={i} />
+                                </div>
                             </div>
                         </div>
                     ))}
