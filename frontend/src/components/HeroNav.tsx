@@ -11,6 +11,7 @@ gsap.registerPlugin(useGSAP);
 const LINKS = [
     { label: "Ce face?", href: "#ce-face" },
     { label: "Cum funcționează?", href: "#cum-functioneaza" },
+    { label: "Contact", href: "#contact" },
     { label: "Login", to: "/login" },
 ];
 

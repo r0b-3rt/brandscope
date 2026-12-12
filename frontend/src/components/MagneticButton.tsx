@@ -3,13 +3,14 @@ import type { PointerEvent, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import gsap from "gsap";
 
-type Props = { to: string; children: ReactNode; className?: string };
+// `to` = link intern (React Router), `href` = link extern sau mailto:
+type Props = { to?: string; href?: string; children: ReactNode; className?: string };
 
 const MAX = 2.5; // deplasarea maximă a butonului, în px
 const MAX_TEXT = 1.5; // deplasarea maximă a textului, în px
 
 // Buton transparent: se mișcă spre cursor pe OX/OY, iar un arc îngust din border se aprinde în direcția cursorului.
-export default function MagneticButton({ to, children, className = "" }: Props) {
+export default function MagneticButton({ to, href, children, className = "" }: Props) {
     const ref = useRef<HTMLAnchorElement>(null);
     const textRef = useRef<HTMLSpanElement>(null);
 
@@ -36,18 +37,23 @@ export default function MagneticButton({ to, children, className = "" }: Props) 
         gsap.to([ref.current, textRef.current], { x: 0, y: 0, duration: 0.7, ease: "elastic.out(1, 0.5)", overwrite: "auto" });
     };
 
-    return (
-        <Link
-            ref={ref}
-            to={to}
-            onPointerMove={onMove}
-            onPointerLeave={onLeave}
-            className={`magnetic relative inline-flex h-14 items-center justify-center rounded-xl border border-white/15 bg-white/5 px-8 text-base font-medium text-paper backdrop-blur-md transition-colors hover:z-10 hover:bg-white/10 ${className}`}
-        >
+    const cls = `magnetic relative inline-flex h-14 items-center justify-center rounded-xl border border-white/15 bg-white/5 px-8 text-base font-medium text-paper backdrop-blur-md transition-colors hover:z-10 hover:bg-white/10 ${className}`;
+    const inner = (
+        <>
             <span aria-hidden="true" className="edge-glow" />
             <span ref={textRef} className="relative">
                 {children}
             </span>
+        </>
+    );
+
+    return href ? (
+        <a ref={ref} href={href} onPointerMove={onMove} onPointerLeave={onLeave} className={cls}>
+            {inner}
+        </a>
+    ) : (
+        <Link ref={ref} to={to ?? "/"} onPointerMove={onMove} onPointerLeave={onLeave} className={cls}>
+            {inner}
         </Link>
     );
 }

@@ -4,7 +4,7 @@ import HeroNav from "./HeroNav";
 import HeroStats from "./HeroStats";
 
 // Încearcă ambele variante: schimbi doar `src`.
-const VIDEO = "/videos/hero-2.mp4";
+const VIDEO = "/videos/hero-2-loop.mp4";
 
 export default function Hero() {
     return (
@@ -30,7 +30,6 @@ export default function Hero() {
 
                 <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
                     <HeroCopy />
-
                     <HeroActions />
                 </div>
             </div>

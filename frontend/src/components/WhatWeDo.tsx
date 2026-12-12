@@ -54,6 +54,7 @@ function build(track: HTMLElement) {
         const heading = stage.querySelector<HTMLElement>("[data-heading]")!;
         const heroLayer = stage.querySelector<HTMLElement>("[data-hero-layer]")!;
         const veil = stage.querySelector<HTMLElement>("[data-veil]")!;
+        const veilEnd = stage.querySelector<HTMLElement>("[data-veil-end]")!;
         const anchor = track.querySelector<HTMLElement>("[data-anchor]")!;
         const f1 = stage.querySelector<HTMLElement>("[data-f1]")!;
         const f3 = stage.querySelector<HTMLElement>("[data-f3]")!;
@@ -121,7 +122,9 @@ function build(track: HTMLElement) {
         tl.fromTo(copies[2], { autoAlpha: 0, y: 40 }, { autoAlpha: 1, y: 0, duration: 28, ease: "power2.out" }, t2 + 38);
         drift(t2 + MOVE, 1);
 
-        tl.to({}, { duration: 30 }); // pauză la final
+        // ---- final: vălul negru urcă din nou și acoperă cardurile; urmează „Cum funcționează?” ----
+        tl.fromTo(veilEnd, { yPercent: 0 }, { yPercent: -95, duration: 60, ease: "power1.inOut" }, t2 + MOVE + 40);
+        tl.to({}, { duration: 10 }); // pauză scurtă după ce ecranul e acoperit
 
         const total = tl.duration();
         track.style.height = `${total + 100}svh`;
@@ -261,7 +264,7 @@ export default function WhatWeDo({ hero }: { hero: ReactNode }) {
                 {/* un singur card, care se mută și se întoarce */}
                 <div
                     data-card
-                    className="pointer-events-auto invisible absolute left-1/2 top-1/2 aspect-[3/4] w-[clamp(16rem,34vw,34rem)] [perspective:1400px]"
+                    className="pointer-events-auto invisible absolute left-1/2 top-1/2 cursor-pointer aspect-[3/4] w-[clamp(16rem,34vw,34rem)] [perspective:1400px]"
                 >
                     <div data-tilt className="size-full [transform-style:preserve-3d]">
                     <div data-flip className="relative size-full [transform-style:preserve-3d]">
@@ -281,6 +284,9 @@ export default function WhatWeDo({ hero }: { hero: ReactNode }) {
                     </div>
                     </div>
                 </div>
+
+                {/* vălul de la final, peste carduri */}
+                <div data-veil-end className="veil absolute inset-x-0 top-full h-[200%]" />
             </div>
         </section>
     );
