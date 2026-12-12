@@ -1,3 +1,4 @@
+import { creatorRating } from "../../modules/reports/videoScores.js";
 import { ensureScenarios } from "../../modules/simulation/simulation.service.js";
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -889,8 +890,9 @@ export async function runDemoSeed({ now = new Date(), storageDir = DEFAULT_STORA
       creatorScores.set(String(p.creatorId), list);
     }
   }
-  for (const [creatorId, scores] of creatorScores) {
-    await OrganizationModel.updateOne({ _id: creatorId }, { rating: averageScore(scores) });
+  // aceeași regulă ca după fiecare raport: media notelor clipurilor (raportul cel mai complet al fiecăruia)
+  for (const creatorId of creatorScores.keys()) {
+    await OrganizationModel.updateOne({ _id: creatorId }, { rating: await creatorRating(creatorId) });
   }
 
   // ---------- Mesaje ----------

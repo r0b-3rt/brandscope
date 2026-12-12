@@ -100,6 +100,7 @@ const dataMode = () => (dataModeCache ??= getDataMode().catch(() => "live"));
 const HORIZONS: { value: Horizon; label: string; hint: string }[] = [
     { value: "24H", label: "La 24 de ore", hint: "Cum arată postarea după o zi" },
     { value: "7D", label: "La 7 zile", hint: "Raportul final, după o săptămână" },
+    { value: "NOW", label: "Acum", hint: "Cifrele de până acum. Dacă postarea e de câteva minute, sunt aproape 0." },
 ];
 
 function Reports({ role, reports, campaignId, submissionId, onCreated }: { role: Role; reports: ReportSummary[]; campaignId: string; submissionId: string; onCreated: () => void }) {
@@ -135,17 +136,17 @@ function Reports({ role, reports, campaignId, submissionId, onCreated }: { role:
                         type="button"
                         disabled={busy !== null}
                         aria-expanded={open}
-                        onClick={() => (demo ? setOpen(v => !v) : void create("NOW"))}
+                        onClick={() => setOpen(v => !v)}
                         className={primary}
                     >
                         {busy ? "Se generează…" : "Generează raport"}
                     </button>
                 )}
             </div>
-            {role === "BRAND" && demo && open && (
+            {role === "BRAND" && open && (
                 <div className="flex flex-col gap-3 rounded-2xl border border-paper/15 p-4">
                     <p className="text-sm font-semibold">Pentru ce moment vrei raportul?</p>
-                    <div className="grid gap-2 sm:grid-cols-2">
+                    <div className="grid gap-2 sm:grid-cols-3">
                         {HORIZONS.map(h => (
                             <button
                                 key={h.value}
@@ -159,12 +160,7 @@ function Reports({ role, reports, campaignId, submissionId, onCreated }: { role:
                             </button>
                         ))}
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-paper/50">
-                        <span>Contul nu e conectat la platformă, așa că cifrele vin din scenariul simulat al acestei postări.</span>
-                        <button type="button" disabled={busy !== null} onClick={() => void create("NOW")} className="underline underline-offset-4 hover:text-paper">
-                            sau cu cifrele de acum
-                        </button>
-                    </div>
+                    {demo && <p className="text-xs text-paper/50">Contul nu e conectat la platformă, așa că cifrele vin din scenariul simulat al acestei postări.</p>}
                 </div>
             )}
             {reports.length === 0 ? (
@@ -428,7 +424,22 @@ export default function SlotCard({ role, campaign, platform, slotNumber, videoId
                     </div>
                 </div>
             )}
-            {submission && role === "BRAND" && status === "APPROVED" && <Note tone="ok">Aprobat. {creatorName ?? "Creatorul"} îl postează și pune linkul aici.</Note>}
+            {submission && role === "BRAND" && status === "APPROVED" && (
+                <>
+                    <Note tone="ok">Aprobat. {creatorName ?? "Creatorul"} îl postează și pune linkul aici.</Note>
+                    <div className="flex flex-col gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-sm font-semibold">Rapoarte</p>
+                            <button type="button" disabled className={primary} title="Raportul măsoară postarea, deci are nevoie de linkul ei">
+                                Generează raport
+                            </button>
+                        </div>
+                        <p className="text-xs text-paper/50">
+                            Butonul se activează după ce {creatorName ?? "creatorul"} apasă „Am postat” în contul lui și pune linkul postării. Apoi alegi raportul la 24 de ore sau la 7 zile.
+                        </p>
+                    </div>
+                </>
+            )}
             {submission && role === "BRAND" && status === "CHANGES_REQUESTED" && <Note>Ai cerut modificări. Aștepți versiunea {submission.version + 1}.</Note>}
 
             {posted && (

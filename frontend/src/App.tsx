@@ -56,6 +56,8 @@ export default function App() {
         <Route path="/cont/campanii" element={<AccountPage section="campaigns" />} />
         <Route path="/cont/campanii/:id" element={<AccountPage section="workspace" />} />
         <Route path="/cont/rapoarte/:id" element={<AccountPage section="report" />} />
+        <Route path="/cont/campanii/:id/colaborare" element={<AccountPage section="collaboration" />} />
+        <Route path="/cont/campanii/:id/colaborare/:creatorId" element={<AccountPage section="collaboration" />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </AuthProvider>

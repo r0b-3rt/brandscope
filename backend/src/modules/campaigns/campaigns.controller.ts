@@ -1,3 +1,4 @@
+import { collaborationReport } from "../reports/collaborationReport.service.js";
 import type { Request, Response } from "express";
 import { getAuth } from "../../core/middleware/authorize.js";
 import { sendData } from "../../core/utils/apiResponse.js";
@@ -82,4 +83,10 @@ export async function declineInvitation(req: Request, res: Response) {
 /** Rapoartele postărilor proprii (rezumat și cifrele principale). */
 export async function creatorReports(req: Request, res: Response) {
   sendData(res, await listCreatorReports(getAuth(req).organizationId, params(res).id));
+}
+
+/** Raportul întregii colaborări, din partea influencerului (fără recomandări de alți influenceri). */
+export async function creatorCollaboration(req: Request, res: Response) {
+  const creatorId = getAuth(req).organizationId;
+  sendData(res, await collaborationReport(params(res).id, creatorId, { role: "CREATOR", organizationId: creatorId }));
 }

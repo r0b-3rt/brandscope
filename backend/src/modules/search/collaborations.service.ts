@@ -2,12 +2,13 @@ import { Types } from "mongoose";
 import { CampaignModel, deliverableStatus } from "../campaigns/campaigns.model.js";
 import { reportSource } from "../campaigns/campaigns.service.js";
 import { ReportModel } from "../reports/reports.model.js";
+import { videoReports } from "../reports/videoScores.js";
 import { SubmissionModel } from "../submissions/submissions.model.js";
 
 export interface Collaboration {
   campaigns: number;
   postedVideos: number;
-  /** Media notelor (cel mai recent raport al fiecărui video), `null` dacă nu există rapoarte cu notă. */
+  /** Media notelor (raportul cel mai complet al fiecărui video), `null` dacă nu există rapoarte cu notă. */
   averageScore: number | null;
   last: { campaignId: string; campaignTitle: string; score: number | null; reportedAt: Date | null; source: string | null } | null;
 }
@@ -27,11 +28,10 @@ export async function collaborationHistory(brandId: string, creatorIds: (string 
     .select("campaignId creatorId").lean();
   const reports = await ReportModel.find({
     type: "CAMPAIGN", brandId, status: "READY", submissionId: { $in: posted.map((s) => s._id) },
-  }).select("submissionId campaignId score createdAt data.source").sort({ createdAt: -1, _id: -1 }).lean();
+  }).select("submissionId campaignId score createdAt data.source data.asOf data.postedAt data.simulation").sort({ createdAt: -1, _id: -1 }).lean();
 
-  // Cel mai recent raport pentru fiecare video.
-  const latestBySubmission = new Map<string, (typeof reports)[number]>();
-  for (const r of reports) if (!latestBySubmission.has(String(r.submissionId))) latestBySubmission.set(String(r.submissionId), r);
+  // Raportul cel mai complet al fiecărui video (vezi videoScores.ts).
+  const latestBySubmission = videoReports(reports);
 
   for (const creatorId of ids.map(String)) {
     const own = campaigns.filter((c) => c.deliverables.some((d) =>
