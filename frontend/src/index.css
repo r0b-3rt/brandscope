@@ -8,6 +8,7 @@
     --color-paper: #f5f5f0;
     --color-accent: #74ff41;
     --spacing-nav: 4.5rem;
+
     --container-8xl: 90rem; /* max-w-8xl, nu există implicit în Tailwind */
 
     /* fonturi: font-brand (logo), font-sans (text), font-heading (titluri), font-accent (detalii) */
@@ -118,5 +119,10 @@
 
 /* Vălul negru care urcă peste hero: sus transparent, jos plin, cu aceeași granulație ca pagina */
 .veil {
-  background-image: var(--grain), linear-gradient(to bottom, transparent 0, var(--color-page) 46%);
+    background-image: var(--grain), linear-gradient(to bottom, transparent 0, var(--color-page) 46%);
 }
+
+/* Apariția lină a conținutului real, după schelet */
+@keyframes fade-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.fade-in { animation: fade-in 0.5s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .fade-in { animation: none; } }

@@ -1,0 +1,69 @@
+import type { Campaign } from "../../lib/influencer";
+import { campaignProgress } from "../../lib/influencer";
+import { formatDayLong, formatMoney } from "../../lib/format";
+import Card from "./Card";
+
+function Status({ c }: { c: Campaign }) {
+    const p = campaignProgress(c);
+    if (c.status === "COMPLETED") return <span className="rounded-full bg-paper/10 px-3 py-1 text-xs font-medium text-paper/70">Finalizată</span>;
+    if (p.planned > 0 && p.remaining === 0) return <span className="rounded-full bg-accent px-3 py-1 text-xs font-semibold text-midnight">Postat</span>;
+    return <span className="rounded-full border border-paper/30 px-3 py-1 text-xs font-medium text-paper">{p.remaining} de livrat</span>;
+}
+
+export default function CampaignTable({ campaigns, onAdd }: { campaigns: Campaign[]; onAdd: () => void }) {
+    const rows = [...campaigns].sort((a, b) => (campaignProgress(a).deadline ?? "").localeCompare(campaignProgress(b).deadline ?? ""));
+
+    return (
+        <Card className="flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-4">
+                <div>
+                    <h2 className="text-base font-semibold">Campaniile mele</h2>
+                    <p className="text-xs text-paper/50">{campaigns.length} în total</p>
+                </div>
+                <button
+                    type="button"
+                    onClick={onAdd}
+                    className="inline-flex h-10 items-center gap-2 rounded-full bg-accent px-5 text-sm font-semibold text-midnight transition-opacity hover:opacity-90"
+                >
+                    <span aria-hidden="true" className="text-lg leading-none">+</span> Adaugă campanie
+                </button>
+            </div>
+
+            {rows.length === 0 ? (
+                <p className="rounded-2xl border border-dashed border-paper/15 p-6 text-center text-sm text-paper/50">
+                    Încă nu ai nicio campanie. Un sponsor ți-o alocă, iar ea apare aici.
+                </p>
+            ) : (
+                <div className="-mx-2 overflow-x-auto px-2">
+                    <table className="w-full min-w-[34rem] text-left text-sm">
+                        <thead>
+                            <tr className="text-xs text-paper/50">
+                                <th className="py-2 pr-4 font-medium">Campanie</th>
+                                <th className="py-2 pr-4 font-medium">Brand</th>
+                                <th className="py-2 pr-4 font-medium">Termen</th>
+                                <th className="py-2 pr-4 text-right font-medium">Onorariu</th>
+                                <th className="py-2 text-right font-medium">Stare</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-paper/10">
+                            {rows.map(c => {
+                                const p = campaignProgress(c);
+                                return (
+                                    <tr key={c.id}>
+                                        <td className="max-w-56 truncate py-3 pr-4 font-semibold">{c.title}</td>
+                                        <td className="py-3 pr-4 text-paper/70">{c.brandName}</td>
+                                        <td className="whitespace-nowrap py-3 pr-4 text-paper/70">{p.deadline ? formatDayLong(p.deadline) : "–"}</td>
+                                        <td className="whitespace-nowrap py-3 pr-4 text-right tabular-nums">{formatMoney(p.fee)}</td>
+                                        <td className="py-3 text-right">
+                                            <Status c={c} />
+                                        </td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </Card>
+    );
+}

@@ -190,6 +190,7 @@ Lista paginată conține campaniile în care e alocat influencerul. Detaliul în
 |---|---|
 | `earned` | Onorariile, în bani. Un onorariu se adună o dată când toate locurile din livrabil au clipuri postate. |
 | `averageScore`, `scoreSources` | Media notelor din rapoartele gata pentru clipurile proprii și sursele lor. Fără note, media este `null`. |
+| `scoreHistory` | Notele rapoartelor gata, în ordine cronologică: `{ campaignId, title, score, at }`. Gol dacă nu există rapoarte. |
 | `deadlines` | Livrabilele rămase din campaniile active, ordonate după termen, cu `campaignId`, `title`, `deadline` și `remainingSlots`. |
 | `viewProgress` | `views` din cel mai recent snapshot al fiecărui clip postat, `expectedViews` însumate pentru campaniile active și finalizate, plus `ratio` (views / expectedViews). `postedVideos`, `measuredVideos` și `sources` arată acoperirea și proveniența cifrelor. Raportul este `null` dacă lipsește obiectivul sau dacă o postare nu are snapshot. |
 | `bestVideo` | Clipul propriu cu cele mai multe views măsurate, cu `submissionId`, `campaignId`, `title`, `platform`, `views`, `source` și `capturedAt`. Fără măsurători, câmpul este `null`. |

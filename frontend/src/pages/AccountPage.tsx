@@ -5,6 +5,8 @@ import FormAlert from "../components/auth/FormAlert";
 import { errorMessage } from "../lib/api";
 import { useAuth } from "../lib/AuthContext";
 import { ORG_LABEL } from "../lib/auth";
+import FullDashboardSkeleton from "../components/dashboard/DashboardSkeleton";
+import InfluencerDashboardPage from "./influencer/InfluencerDashboardPage";
 
 // Pagina de după autentificare. Deocamdată arată cine ești; dashboard-urile fiecărui tip de cont vin ulterior.
 export default function AccountPage() {
@@ -12,8 +14,11 @@ export default function AccountPage() {
     const navigate = useNavigate();
     const [error, setError] = useState("");
 
-    if (loading) return <AuthShell other={{ label: "Acasă", to: "/" }}>{null}</AuthShell>;
+    // cât verificăm sesiunea (de exemplu la reîncărcarea paginii), arătăm scheletul dashboard-ului, nu un ecran gol
+    if (loading) return <FullDashboardSkeleton />;
     if (!user) return <Navigate to="/login" replace />;
+    // influencerii au dashboard propriu; sponsorii și festivalele au deocamdată doar pagina simplă de mai jos
+    if (user.organization.type === "CREATOR") return <InfluencerDashboardPage />;
 
     const rows: [string, string][] = [
         ["Tip de cont", ORG_LABEL[user.organization.type]],
