@@ -1,0 +1,10 @@
+node_modules
+dist
+coverage
+storage
+tests
+docs
+firmware-bridge
+.env
+.env.*
+*.log
