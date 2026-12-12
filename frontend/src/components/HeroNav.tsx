@@ -4,6 +4,7 @@ import { useRef } from "react";
 import { replayOnView } from "../hooks/replayOnView";
 import { HERO_SPEED, REVEAL_HIDDEN, REVEAL_SHOWN } from "../lib/motion";
 import ScribbleLink from "./ScribbleLink";
+import { useAuth } from "../lib/AuthContext";
 
 gsap.registerPlugin(useGSAP);
 
@@ -19,6 +20,9 @@ const linkClass = "text-paper/70 transition-colors hover:text-paper";
 
 export default function HeroNav() {
     const ref = useRef<HTMLElement>(null);
+    const { user } = useAuth();
+    // dacă ești autentificat, „Login” devine „Contul meu”
+    const links = LINKS.map(l => (l.to && user ? { label: "Contul meu", to: "/cont" } : l));
 
     useGSAP(
         () => {
@@ -51,7 +55,7 @@ export default function HeroNav() {
     return (
         <nav ref={ref} aria-label="Principal" className="self-end sm:self-auto">
             <ul className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm font-medium lg:gap-x-5 xl:gap-x-6 xl:text-base">
-                {LINKS.map(l => (
+                {links.map(l => (
                     <li key={l.label} data-nav-item>
                         {l.to ? (
                             // Login: text accent, liniile desenate sunt albe ca să se vadă
@@ -59,7 +63,7 @@ export default function HeroNav() {
                                 {l.label}
                             </ScribbleLink>
                         ) : (
-                            <ScribbleLink href={l.href} className={linkClass}>
+                            <ScribbleLink href={"href" in l ? l.href : undefined} className={linkClass}>
                                 {l.label}
                             </ScribbleLink>
                         )}

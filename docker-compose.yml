@@ -1,26 +1,26 @@
 services:
-  mongo:
-    image: mongo:latest
-    container_name: brandscope-mongo
-    restart: unless-stopped
-    ports:
-      - "27017:27017"
-    volumes:
-      - mongo-data:/data/db
+    mongo:
+        image: mongo:latest
+        container_name: brandscope-mongo
+        restart: unless-stopped
+        ports:
+            - "27017:27017"
+        volumes:
+            - mongo-data:/data/db
 
-  # Redis e necesar abia la joburile în fundal (analiză video, rapoarte).
-  # Pornire: docker compose --profile jobs up -d
-  redis:
-    image: redis:7-alpine
-    profiles: ["jobs"]
-    container_name: brandscope-redis
-    restart: unless-stopped
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis-data:/data
-    command: ["redis-server", "--appendonly", "yes"]
+    # Redis e necesar abia la joburile în fundal (analiză video, rapoarte).
+    # Pornire: docker compose --profile jobs up -d
+    redis:
+        image: redis:7-alpine
+        profiles: ["jobs"]
+        container_name: brandscope-redis
+        restart: unless-stopped
+        ports:
+            - "6379:6379"
+        volumes:
+            - redis-data:/data
+        command: ["redis-server", "--appendonly", "yes"]
 
 volumes:
-  mongo-data:
-  redis-data:
+    mongo-data:
+    redis-data:

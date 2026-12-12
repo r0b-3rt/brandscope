@@ -8,6 +8,10 @@ import ScrollToTop from './components/ScrollToTop'
 import LoginPage from './pages/LoginPage'
 import SignUpPage from './pages/SignUpPage'
 import ForgotPasswordPage from './pages/ForgotPasswordPage'
+import VerifyEmailPage from './pages/VerifyEmailPage'
+import ResetPasswordPage from './pages/ResetPasswordPage'
+import AccountPage from './pages/AccountPage'
+import { AuthProvider } from './lib/AuthContext'
 import { startSmoothScroll } from './lib/smoothScroll'
 
 export default function App() {
@@ -15,6 +19,7 @@ export default function App() {
 
   return (
     <BrowserRouter>
+      <AuthProvider>
       <ScrollToTop />
       <Routes>
         <Route
@@ -31,8 +36,12 @@ export default function App() {
         <Route path="/signup" element={<Navigate to="/signup/influencer" replace />} />
         <Route path="/signup/:role" element={<SignUpPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/verify-email" element={<VerifyEmailPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/cont" element={<AccountPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </AuthProvider>
     </BrowserRouter>
   )
 }

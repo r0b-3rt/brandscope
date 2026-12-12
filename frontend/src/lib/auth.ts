@@ -1,25 +1,45 @@
-// Punctul unic unde se leagă formularele de backend. Deocamdată simulează un răspuns după o scurtă pauză.
-// Când backend-ul e gata, înlocuiești corpul funcțiilor cu apeluri către API (axios) și ai restul gata.
+import { api } from "./api";
+
+// Contractul cu backend-ul: backend/src/modules/auth (rutele /api/auth/*).
 
 export type Role = "influencer" | "sponsor";
+export type OrgType = "BRAND" | "CREATOR" | "FESTIVAL";
 
-const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
-
-export async function login(_data: { email: string; password: string }) {
-    await wait(700);
+export interface Me {
+    user: { id: string; email: string };
+    organization: { id: string; type: OrgType; name: string; niche: string | null };
+    role: "OWNER" | "MEMBER";
+    canViewStats: boolean;
 }
 
-// Contul se creează, apoi utilizatorul trebuie să-și verifice emailul înainte de login.
-export async function signUp(_data: { role: Role; email: string; password: string }) {
-    await wait(900);
-}
+export const PASSWORD_MIN = 10; // la fel ca în backend (passwordPolicy.ts)
 
-export async function resendVerification(_data: { email: string }) {
-    await wait(500);
-}
-
-export async function requestPasswordReset(_data: { email: string }) {
-    await wait(800);
-}
+const TYPE_OF_ROLE: Record<Role, "CREATOR" | "BRAND"> = { influencer: "CREATOR", sponsor: "BRAND" };
 
 export const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
+
+// Cont nou (sponsor sau influencer). Backend-ul trimite emailul de confirmare; contul se activează după ce îl verifici.
+export const signUp = (d: { role: Role; email: string; password: string; organizationName: string }) =>
+    api<{ message: string }>("post", "/auth/signup", {
+        email: d.email,
+        password: d.password,
+        type: TYPE_OF_ROLE[d.role],
+        organizationName: d.organizationName,
+    });
+
+export const verifyEmail = (token: string) => api<Me>("post", "/auth/verify-email", { token });
+export const resendVerification = (email: string) => api<{ message: string }>("post", "/auth/resend-verification", { email });
+
+export const login = (email: string, password: string) => api<Me>("post", "/auth/login", { email, password });
+export const logout = () => api<{ message: string }>("post", "/auth/logout");
+export const getMe = () => api<Me>("get", "/auth/me");
+
+export const requestPasswordReset = (email: string) => api<{ message: string }>("post", "/auth/forgot-password", { email });
+export const checkResetToken = (token: string) => api<{ email: string }>("post", "/auth/reset-password/check", { token });
+export const resetPassword = (token: string, password: string) => api<Me>("post", "/auth/reset-password", { token, password });
+
+export const ORG_LABEL: Record<OrgType, string> = {
+    CREATOR: "Cont influencer",
+    BRAND: "Cont sponsor",
+    FESTIVAL: "Cont festival",
+};

@@ -1,0 +1,61 @@
+import { useState } from "react";
+import { Navigate, useNavigate } from "react-router-dom";
+import AuthShell from "../components/auth/AuthShell";
+import FormAlert from "../components/auth/FormAlert";
+import { errorMessage } from "../lib/api";
+import { useAuth } from "../lib/AuthContext";
+import { ORG_LABEL } from "../lib/auth";
+
+// Pagina de după autentificare. Deocamdată arată cine ești; dashboard-urile fiecărui tip de cont vin ulterior.
+export default function AccountPage() {
+    const { user, loading, signOut } = useAuth();
+    const navigate = useNavigate();
+    const [error, setError] = useState("");
+
+    if (loading) return <AuthShell other={{ label: "Acasă", to: "/" }}>{null}</AuthShell>;
+    if (!user) return <Navigate to="/login" replace />;
+
+    const rows: [string, string][] = [
+        ["Tip de cont", ORG_LABEL[user.organization.type]],
+        ["Nume", user.organization.name],
+        ["Email", user.user.email],
+    ];
+
+    const onSignOut = async () => {
+        try {
+            await signOut();
+            navigate("/", { replace: true });
+        } catch (err) {
+            setError(errorMessage(err));
+        }
+    };
+
+    return (
+        <AuthShell other={{ label: "Acasă", to: "/" }}>
+            <div className="flex flex-col gap-2">
+                <h1 className="font-heading text-4xl font-extrabold leading-none tracking-tighter sm:text-5xl">
+                    Salut, {user.organization.name}<span className="text-accent">.</span>
+                </h1>
+                <p className="text-base text-paper/60">Ești autentificat. Pagina contului tău vine în curând.</p>
+            </div>
+
+            <dl className="flex flex-col divide-y divide-paper/10 rounded-xl border border-paper/15">
+                {rows.map(([k, v]) => (
+                    <div key={k} className="flex items-center justify-between gap-4 px-4 py-3">
+                        <dt className="text-xs font-medium uppercase tracking-widest text-paper/50">{k}</dt>
+                        <dd className="truncate text-right text-sm text-paper">{v}</dd>
+                    </div>
+                ))}
+            </dl>
+
+            {error && <FormAlert>{error}</FormAlert>}
+            <button
+                type="button"
+                onClick={onSignOut}
+                className="inline-flex h-14 w-full items-center justify-center rounded-xl border border-paper/20 px-8 text-base font-medium transition-colors hover:border-accent"
+            >
+                Deconectează-te
+            </button>
+        </AuthShell>
+    );
+}
