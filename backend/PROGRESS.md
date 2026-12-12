@@ -1,11 +1,11 @@
 # Progres backend BRANDSCOPE
 
-**Următorul pas:** etapa 3 (autentificare și contact)
+**Următorul pas:** etapa 4 (seed și formule)
 
 ## Etape
 - [x] 1. Fundația
 - [x] 2. Modele MongoDB
-- [ ] 3. Autentificare și contact
+- [x] 3. Autentificare și contact
 - [ ] 4. Seed și formule
 - [ ] 5. Campanii și influencer
 - [ ] 6. Upload și analiză AI
@@ -22,7 +22,7 @@
 - [~] P1 Node, Docker, Git: Docker și Git merg. Node e v22.23.1, nu v24 (deocamdată merge totul și pe 22).
 - [x] P2 MongoDB: `docker compose up -d` pornește `brandscope-mongo` (imaginea `mongo:latest`, deja pe calculator). Redis amânat (vezi Decizii). Compass: neverificat.
 - [x] P3 Secrete: generate local în `backend/.env` (nu e în Git).
-- [ ] P4 SMTP (opțional)
+- [ ] P4 SMTP (opțional): sărit deocamdată; linkul de verificare apare în consola serverului.
 - [ ] P5 FFmpeg: instalat (8.1.3), de verificat `ffprobe` la etapa 6
 - [ ] P6 Cheie Gemini
 - [ ] P7 Video-urile v1 și v2
@@ -30,18 +30,21 @@
 - [ ] P9 ESP32 (opțional)
 
 ## Unde am rămas
-Etapele 1 și 2 sunt gata.
-- Etapa 2: 15 modele Mongoose (`src/modules/*/*.model.ts`, toate exportate din `src/models/index.ts`), cu numele colecțiilor din specificație și indexurile cerute. Descriere: `docs/data-model.md`.
-- Am șters folderele de module goale care nu erau în specificație: content, detections, devices, festivals, influencers, notifications, sponsors (toate aveau doar fișiere de 0 octeți).
-- Încă goale (se completează la etapa lor): auth, campaigns, reports etc. (controller/service/routes), integrations, jobs, realtime, seeds.
+Etapele 1–3 sunt gata.
+- Etapa 3: `/api/auth/*` (signup, verify-email, resend-verification, login, logout, me), `POST /api/contact`,
+  `npm run create-festival`. Middleware: `authenticate`, `authorize(...tipuri)`, `requireOwner`, `requireStats`, rate limit.
+  Utilitare: `core/utils/crypto.ts` (AES-256-GCM pentru tokenuri, cod de acces), `jwt.ts`, `password.ts`.
+- Încă goale (se completează la etapa lor): campaigns, reports etc. (controller/service/routes), integrations, jobs, realtime, seeds.
 
 ## Verificat / neverificat
 Verificat (rulat):
-- `npm run typecheck`, `npm test`: 29 de teste (5 fișiere), inclusiv 7 teste pe MongoDB-ul real, într-o bază temporară care se șterge la final (se sar dacă Mongo e oprit).
-- `npm run db:indexes`: indexurile create în baza `brandscope`.
-- `npm run dev`: health 200 cu Mongo pornit, 503 cu Mongo oprit, revine după repornire; 404 pe adresă necunoscută; 400 pe JSON stricat; mesaj clar la `.env` greșit.
+- `npm run typecheck`, `npm test`: 45 de teste (7 fișiere), dintre care 20 pe MongoDB-ul real, în baze temporare care se șterg la final (se sar dacă Mongo e oprit).
+- Pe serverul pornit, cu curl: signup 201 → login 403 (neconfirmat) → link din consolă → verify 200 → me 200 → logout → me 401;
+  contact invalid 400; `create-festival` afișează codul, login festival cu codul 200. Conturile de probă au fost șterse după.
+- Etapele anterioare: health 200/503, 404, 400 pe JSON stricat, `npm run db:indexes`.
 
-Neverificat: Redis, Compass, orice API extern.
+Neverificat: Redis, Compass, trimiterea reală de email (fără SMTP), orice API extern.
+Frontend: linkul de verificare duce la `CLIENT_URL/verify-email?token=...`; pagina trebuie să trimită tokenul la `POST /api/auth/verify-email`.
 
 ## Decizii
 - Baza de date MongoDB (Mongoose), AI Gemini, PDF cu Playwright.
@@ -51,3 +54,7 @@ Neverificat: Redis, Compass, orice API extern.
 - `docker-compose.yml` e în rădăcina repo-ului (cum scrie în INSTALARE.md).
 - Câmpuri adăugate față de tabelul din specificație, cerute de alte secțiuni: `campaigns.discountCode/targetUrl` (sponsorul dă codul, `/r/:code`), `submissions.analysis` structurat (+ `framePath`, `source`), `reports.submissionId/brandId/festivalId/error`, `salesUploads.error`.
 - Standurile sunt în modulul `live` (`live/stands.model.ts`).
+- Festival: codul de acces ține loc de parolă (același login, email + cod), bcrypt în `passwordHash`.
+- Contul blocat răspunde 423 `ACCOUNT_LOCKED`. Emailul dublat la sign-up răspunde 409 (mai clar pentru demo; dezvăluie că emailul există).
+- Fără tranzacții (MongoDB local nu e replica set): la sign-up, dacă un pas pică, se șterge manual ce s-a creat.
+- Șablonul de email e citit din `src/templates`; la `npm run build` trebuie copiat în `dist` (de rezolvat dacă facem build de producție).

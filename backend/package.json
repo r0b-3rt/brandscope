@@ -13,7 +13,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "db:indexes": "tsx scripts/sync-indexes.ts"
+    "db:indexes": "tsx scripts/sync-indexes.ts",
+    "create-festival": "tsx scripts/create-festival-account.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

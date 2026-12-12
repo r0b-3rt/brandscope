@@ -1,4 +1,4 @@
-import mongoose, { Types } from "mongoose";
+import { Types } from "mongoose";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   EmailTokenModel,
@@ -7,35 +7,17 @@ import {
   SensorCountModel,
   SubmissionModel,
   UserModel,
-  syncAllIndexes,
 } from "../../src/models/index.js";
+import { connectTestDb, dropTestDb, mongoAvailable } from "../helpers/mongo.js";
 
-/** Rulează pe MongoDB-ul din docker, într-o bază temporară. Fără MongoDB pornit, testele se sar. */
-const baseUri = process.env.MONGO_TEST_URI ?? "mongodb://127.0.0.1:27017";
-const dbName = `brandscope-test-${process.pid}-${Date.now()}`;
-
-let available = false;
-try {
-  const probe = await mongoose.createConnection(`${baseUri}/${dbName}`, { serverSelectionTimeoutMS: 1500 }).asPromise();
-  await probe.close();
-  available = true;
-} catch {
-  console.warn(`MongoDB indisponibil la ${baseUri}; testele de indexuri sunt sărite.`);
-}
+const available = await mongoAvailable();
 
 const id = () => new Types.ObjectId();
 const isDuplicate = (err: unknown) => (err as { code?: number }).code === 11000;
 
 describe.runIf(available)("indexuri MongoDB", () => {
-  beforeAll(async () => {
-    await mongoose.connect(`${baseUri}/${dbName}`, { autoIndex: false });
-    await syncAllIndexes();
-  });
-
-  afterAll(async () => {
-    await mongoose.connection.dropDatabase();
-    await mongoose.disconnect();
-  });
+  beforeAll(() => connectTestDb("indexes"));
+  afterAll(() => dropTestDb());
 
   it("users: email unic (fără diferență de litere mari/mici)", async () => {
     await UserModel.create({ email: "iulia@exemplu.ro", passwordHash: "h" });
