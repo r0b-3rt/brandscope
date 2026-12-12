@@ -138,12 +138,14 @@ Listă paginată pentru formularul de campanie. Folosește `?type=CREATOR` (impl
 
 ### `POST /api/sponsor/campaigns`
 
-Creează o campanie `ACTIVE` și întoarce detaliile ei cu 201.
+Creează o campanie `ACTIVE` și întoarce detaliile ei cu 201. **Doar brandurile pot crea campanii.** Fiecare influencer ales primește o invitație (`status: "INVITED"`) pe care o acceptă sau o refuză; clipuri poate urca doar după ce acceptă.
 
 ```json
 {
   "title": "Weekend la Cartofiseria",
   "product": "Cartofi cu parmezan",
+  "startsAt": "2027-07-01T00:00:00+03:00",
+  "endsAt": "2027-07-15T23:59:00+03:00",
   "discountCode": "BEACH20",
   "targetUrl": "https://example.com/oferta",
   "budget": 120000,
@@ -159,6 +161,7 @@ Creează o campanie `ACTIVE` și întoarce detaliile ei cu 201.
 }
 ```
 
+- `startsAt` și `endsAt` (opționale) sunt perioada campaniei, afișată în calendarul influencerului. Fără ele: începe acum și se termină la ultimul termen al influencerilor. `endsAt` trebuie să fie după `startsAt`.
 - Alege un `creatorId` din lista de opțiuni. `festivalId`, `discountCode` și `targetUrl` sunt opționale. Pentru `targetUrl` se acceptă HTTP și HTTPS.
 - `budget`, `fee` și `cpm` sunt întregi, în bani. Bugetul trebuie să acopere onorariile. Termenul include fusul orar, iar API-ul îl întoarce în UTC.
 - Fiecare influencer apare o dată. Grupează clipurile de pe aceeași platformă prin `count`. Platformele sunt `TIKTOK`, `INSTAGRAM` și `YOUTUBE`.
@@ -166,9 +169,10 @@ Creează o campanie `ACTIVE` și întoarce detaliile ei cu 201.
 
 ### `GET /api/sponsor/campaigns` și `GET /api/sponsor/campaigns/:id`
 
-Lista paginată și detaliul includ `brandId`, `brandName`, `festivalId`, `title`, `product`, `discountCode`, `targetUrl`, `budget`, `cpm`, `requirements`, `deliverables`, `status`, `createdAt` și `updatedAt`.
+Lista paginată și detaliul includ `brandId`, `brandName`, `festivalId`, `title`, `product`, `startsAt`, `endsAt`, `discountCode`, `targetUrl`, `budget`, `cpm`, `requirements`, `deliverables`, `status`, `createdAt` și `updatedAt`.
 
-Fiecare livrabil conține `creatorId`, `creatorName`, `deadline`, `fee`, `expectedViews` și `slots`. Un grup de locuri are `platform`, `count`, `notStartedCount` și `videos`. Sponsorul vede ultima versiune comunicată pentru fiecare loc. Un loc fără versiune trimisă intră în `notStartedCount`.
+Fiecare livrabil conține `creatorId`, `creatorName`, `deadline`, `fee`, `expectedViews`, `slots` și răspunsul la invitație:
+`status` (`INVITED` | `ACCEPTED` | `DECLINED`), `invitedAt`, `respondedAt`, `declineReason` și `completedAt` (când au fost postate toate clipurile; de atunci onorariul e socotit câștigat). Un grup de locuri are `platform`, `count`, `notStartedCount` și `videos`. Sponsorul vede ultima versiune comunicată pentru fiecare loc. Un loc fără versiune trimisă intră în `notStartedCount`.
 
 Fiecare video are `id`, `slotNumber` (de la 1), `version`, `status` și `state`. În răspunsul sponsorului, `state` este `TO_APPROVE` când `status` este `SENT`. O postare cu raport gata are `state: "REPORT_READY"`. În celelalte cazuri, `state` coincide cu `status`.
 
@@ -182,9 +186,27 @@ Rutele de mai jos cer un cont `CREATOR`.
 
 ### `GET /api/influencer/campaigns` și `GET /api/influencer/campaigns/:id`
 
-Lista paginată conține campaniile în care e alocat influencerul. Detaliul întoarce 404 pentru o campanie la care influencerul nu participă. Structura urmează detaliul de sponsor, cu livrabilul influencerului autentificat. Câmpurile comerciale la nivel de brand, `budget` și `cpm`, sunt omise. Clipurile includ ultima versiune din fiecare loc, inclusiv cele în lucru.
+Lista paginată conține campaniile în care e invitat influencerul (inclusiv invitațiile fără răspuns și cele refuzate; vezi `deliverables[0].status`). Detaliul întoarce 404 pentru o campanie la care influencerul nu participă. Structura urmează detaliul de sponsor, cu livrabilul influencerului autentificat. Câmpurile comerciale la nivel de brand, `budget` și `cpm`, sunt omise. Clipurile includ ultima versiune din fiecare loc, inclusiv cele în lucru.
+
+### `POST /api/influencer/campaigns/:id/accept` și `POST /api/influencer/campaigns/:id/decline`
+
+Răspunsul la invitație, o singură dată, cât campania e `ACTIVE`. `decline` primește opțional `{ "reason": "..." }` (maximum 500 de caractere).
+- 200 cu detaliul campaniei (livrabilul are acum `status` `ACCEPTED` sau `DECLINED`). Repetarea aceluiași răspuns întoarce tot 200.
+- 409 dacă influencerul a dat deja celălalt răspuns sau campania nu mai e activă. 404 dacă nu e invitat.
+- Până la acceptare, upload-ul, trimiterea și postarea răspund 409.
 
 ### `GET /api/influencer/dashboard`
+
+Pagina „Acasă” a influencerului. Primele patru câmpuri sunt pentru cele patru zone ale paginii:
+
+| Câmp | Conținut |
+|---|---|
+| `calendar` | Evenimente ordonate după dată: `{ type, date, campaignId, title, brandName, invitation, campaignStatus }`. `type`: `CAMPAIGN_START`, `CAMPAIGN_END` (când se termină campania) sau `DEADLINE` (termenul clipurilor). `invitation`: `INVITED` sau `ACCEPTED`; campaniile refuzate nu apar. |
+| `score` | Nota influencerului (0–10) = media notelor din rapoartele gata. `{ current, previous, change: { percent, direction }, history }`. `previous` = nota de acum 30 de zile; `change.percent` e variația procentuală (ex. `10.7`), `direction` e `UP`, `DOWN` sau `SAME` (`null` fără istoric de 30 de zile). `history` = `[{ at, score, reports }]`, media după fiecare raport, pentru grafic. |
+| `earnings` | `{ currency: "RON", unit: "bani", last30Days, previous30Days, completedLast30Days, change }`. Onorariile livrabilelor terminate (`completedAt`) în ultimele 30 de zile, față de cele 30 de dinainte. Sumele sunt în bani: 360000 = 3.600 lei. |
+| `pendingInvitations` | Câte invitații la campanii active așteaptă răspuns. |
+
+Câmpurile de mai jos țin doar de campaniile **acceptate**:
 
 | Câmp | Conținut |
 |---|---|

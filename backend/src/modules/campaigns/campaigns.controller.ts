@@ -39,3 +39,13 @@ export async function options(_req: Request, res: Response) {
 export async function sponsorDashboard(req: Request, res: Response) {
   sendData(res, await campaigns.sponsorDashboard(getAuth(req).organizationId));
 }
+
+export async function acceptInvitation(req: Request, res: Response) {
+  const { id } = res.locals.params as CampaignParams;
+  sendData(res, await campaigns.respondToInvitation(id, getAuth(req).organizationId, "ACCEPTED"));
+}
+
+export async function declineInvitation(req: Request, res: Response) {
+  const { id } = res.locals.params as CampaignParams;
+  sendData(res, await campaigns.respondToInvitation(id, getAuth(req).organizationId, "DECLINED", req.body?.reason));
+}

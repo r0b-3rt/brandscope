@@ -1,5 +1,5 @@
 import { badRequest, conflict, notFound } from "../../core/errors/httpErrors.js";
-import { CampaignModel } from "../campaigns/campaigns.model.js";
+import { CampaignModel, deliverableStatus } from "../campaigns/campaigns.model.js";
 import { parsePostLink } from "./postLink.js";
 import {
   REVIEW_LOCK_STATUSES, SPONSOR_VISIBLE_STATUSES, type SubmissionDocument, SubmissionModel,
@@ -28,6 +28,7 @@ export async function sendSubmission(id: string, creatorId: string) {
   if (campaign?.status !== "ACTIVE") throw conflict("Poți trimite clipul doar într-o campanie activă.");
   const slotNumber = submission.slotNumber ?? 1;
   const assigned = campaign.deliverables.find((item) => item.creatorId.equals(creatorId));
+  if (assigned && deliverableStatus(assigned) !== "ACCEPTED") throw conflict("Campania nu este acceptată.");
   if (!assigned?.slots.some((slot) => slot.platform === submission.platform && slot.count >= slotNumber)) {
     throw conflict("Locul clipului nu mai este alocat influencerului.");
   }
@@ -99,8 +100,38 @@ export async function markSubmissionPosted(id: string, creatorId: string, input:
     { $set: { status: "POSTED", slotNumber: submission.slotNumber ?? 1, postLinks: [{ ...post, postedAt }] } },
     { new: true, runValidators: true },
   );
-  if (updated) return updated;
+  if (updated) {
+    await markDeliverableCompleted(String(updated.campaignId), creatorId).catch(() => undefined);
+    return updated;
+  }
   const current = await ownSubmission(id, creatorId);
   if (current.status === "POSTED" && current.postLinks.some(({ url }) => url === post.url)) return current;
   throw conflict("Clipul are deja o postare sau starea s-a schimbat.");
+}
+
+/**
+ * Când toate clipurile cerute de livrabil sunt postate, salvează `completedAt` (data ultimei postări).
+ * De la această dată onorariul se socotește câștigat. Se scrie o singură dată.
+ */
+export async function markDeliverableCompleted(campaignId: string, creatorId: string) {
+  const campaign = await CampaignModel.findOne({ _id: campaignId, "deliverables.creatorId": creatorId })
+    .select("deliverables").lean();
+  const deliverable = campaign?.deliverables.find((item) => String(item.creatorId) === String(creatorId));
+  if (!campaign || !deliverable || deliverable.completedAt) return;
+  const posted = await SubmissionModel.find({ campaignId, creatorId, status: "POSTED" })
+    .select("platform slotNumber postLinks").lean();
+  let lastPostedAt: Date | null = null;
+  for (const slot of deliverable.slots) {
+    for (let number = 1; number <= slot.count; number++) {
+      const video = posted.find((item) => item.platform === slot.platform && (item.slotNumber ?? 1) === number);
+      const postedAt = video?.postLinks[0]?.postedAt;
+      if (!postedAt) return;
+      if (!lastPostedAt || postedAt > lastPostedAt) lastPostedAt = postedAt;
+    }
+  }
+  if (!lastPostedAt) return;
+  await CampaignModel.updateOne(
+    { _id: campaignId, deliverables: { $elemMatch: { creatorId, completedAt: null } } },
+    { $set: { "deliverables.$.completedAt": lastPostedAt } },
+  );
 }

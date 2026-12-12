@@ -171,6 +171,9 @@ describe.runIf(available)("campanii și pagini de influencer", () => {
     });
     expect(created.status).toBe(201);
     const campaignId = created.body.data.id;
+    expect(created.body.data.deliverables[0]).toMatchObject({ status: "INVITED", respondedAt: null });
+    const accepted = await request(app).post(`${influencer}/campaigns/${campaignId}/accept`).set("Authorization", own.authorization);
+    expect(accepted.status).toBe(200);
     const posted = {
       campaignId, creatorId: own.id, platform: "TIKTOK", status: "POSTED",
       video: { durationSec: 30, hash: "test", path: "test" },
@@ -199,6 +202,82 @@ describe.runIf(available)("campanii și pagini de influencer", () => {
       earned: 10000, averageScore: 7, scoreSources: ["MOCK"], deadlines: [],
       viewProgress: { views: 800, expectedViews: 1000, ratio: 0.8, measuredVideos: 2, sources: ["MOCK"] },
       bestVideo: { submissionId: String(second._id), views: 500, source: "MOCK" },
+    });
+  });
+
+  it("invitații: doar brandul creează, influencerul acceptă sau refuză o singură dată", async () => {
+    const [invited, declining] = await Promise.all([account("CREATOR", "invitat"), account("CREATOR", "refuza")]);
+    const input = campaign("Invitații");
+    const endsAt = "2030-08-01T20:59:00Z";
+    const created = await request(app).post(`${sponsor}/campaigns`).set("Authorization", brand.authorization).send({
+      ...input, endsAt,
+      deliverables: [
+        { ...input.deliverables[0], creatorId: invited.id },
+        { ...input.deliverables[1], creatorId: declining.id },
+      ],
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.data.endsAt).toBe(new Date(endsAt).toISOString());
+    const id = created.body.data.id;
+    const act = (who: typeof brand, action: string, body: object = {}) =>
+      request(app).post(`${influencer}/campaigns/${id}/${action}`).set("Authorization", who.authorization).send(body);
+
+    // Influencerii nu pot crea campanii.
+    expect((await request(app).post(`${sponsor}/campaigns`).set("Authorization", invited.authorization).send(input)).status).toBe(403);
+    // Doar invitații pot răspunde.
+    expect((await act(otherCreator, "accept")).status).toBe(404);
+
+    const pending = await request(app).get(`${influencer}/dashboard`).set("Authorization", invited.authorization);
+    expect(pending.body.data.pendingInvitations).toBe(1);
+    expect(pending.body.data.calendar).toEqual(expect.arrayContaining([
+      expect.objectContaining({ type: "CAMPAIGN_END", campaignId: id, invitation: "INVITED", date: new Date(endsAt).toISOString() }),
+      expect.objectContaining({ type: "DEADLINE", campaignId: id }),
+    ]));
+
+    const declined = await act(declining, "decline", { reason: "Nu am timp." });
+    expect(declined.status).toBe(200);
+    expect(declined.body.data.deliverables[0]).toMatchObject({ status: "DECLINED", declineReason: "Nu am timp." });
+    expect((await act(declining, "accept")).status).toBe(409);
+    const declinedHome = await request(app).get(`${influencer}/dashboard`).set("Authorization", declining.authorization);
+    expect(declinedHome.body.data.calendar).toEqual([]);
+
+    expect((await act(invited, "accept")).status).toBe(200);
+    expect((await act(invited, "accept")).status).toBe(200); // repetarea nu schimbă nimic
+    expect((await act(invited, "decline")).status).toBe(409);
+    const home = await request(app).get(`${influencer}/dashboard`).set("Authorization", invited.authorization);
+    expect(home.body.data.pendingInvitations).toBe(0);
+
+    // Sponsorul vede răspunsurile.
+    const sponsorView = await request(app).get(`${sponsor}/campaigns/${id}`).set("Authorization", brand.authorization);
+    expect(sponsorView.body.data.deliverables.map((d: { status: string }) => d.status).sort()).toEqual(["ACCEPTED", "DECLINED"]);
+  });
+
+  it("acasă: nota cu variația față de acum 30 de zile, graficul notei și câștigurile pe 30 de zile", async () => {
+    const own = await account("CREATOR", "acasa");
+    const day = 24 * 60 * 60 * 1000;
+    const ago = (days: number) => new Date(Date.now() - days * day);
+    const deliverable = (fee: number, completedAt: Date | null) => ({
+      creatorId: own.id, slots: [{ platform: "TIKTOK", count: 1 }], fee, expectedViews: 1000,
+      deadline: ago(-5), status: "ACCEPTED", completedAt,
+    });
+    const [recent, older, unfinished] = await CampaignModel.create([
+      { brandId: brand.id, title: "Recent", product: "P", budget: 3000, cpm: 1000, deliverables: [deliverable(3000, ago(5))] },
+      { brandId: brand.id, title: "Mai vechi", product: "P", budget: 2000, cpm: 1000, status: "COMPLETED", deliverables: [deliverable(2000, ago(40))] },
+      { brandId: brand.id, title: "Neterminat", product: "P", budget: 9000, cpm: 1000, deliverables: [deliverable(9000, null)] },
+    ]);
+    void unfinished;
+    await ReportModel.create([
+      { type: "CAMPAIGN", campaignId: older!._id, creatorId: own.id, status: "READY", score: 6, data: { asOf: ago(50) } },
+      { type: "CAMPAIGN", campaignId: recent!._id, creatorId: own.id, status: "READY", score: 8, data: { asOf: ago(10) } },
+      { type: "CAMPAIGN", campaignId: recent!._id, creatorId: own.id, status: "FAILED", score: 1, data: { asOf: ago(9) } },
+    ]);
+
+    const home = (await request(app).get(`${influencer}/dashboard`).set("Authorization", own.authorization)).body.data;
+    expect(home.score).toMatchObject({ current: 7, previous: 6, change: { percent: 16.7, direction: "UP" } });
+    expect(home.score.history.map((p: { score: number }) => p.score)).toEqual([6, 7]);
+    expect(home.earnings).toMatchObject({
+      currency: "RON", unit: "bani", last30Days: 3000, previous30Days: 2000, completedLast30Days: 1,
+      change: { percent: 50, direction: "UP" },
     });
   });
 

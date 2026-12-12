@@ -14,6 +14,7 @@
     "@hookform/resolvers": "^7.0.14",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-query": "^5.108.7",
+    "all": "^0.0.0",
     "axios": "^1.22.0",
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",

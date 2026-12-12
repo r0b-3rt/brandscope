@@ -69,15 +69,16 @@ Index **TTL** pe `expiresAt`: MongoDB șterge singur tokenurile expirate. La fol
 | brandId | → organizations (BRAND) | |
 | festivalId | → organizations (FESTIVAL) \| null | |
 | title, product | string | |
+| startsAt, endsAt | Date \| null | perioada campaniei (calendar); `endsAt ≥ startsAt` |
 | discountCode | string \| null | uppercase |
 | targetUrl | string \| null | unde duce `/r/:code` |
 | budget | int (bani) | |
 | cpm | int (bani) | cost la 1000 de afișări, ≥ 1 |
 | requirements[] | `{ id, text, type }` | `type`: `SPOKEN`, `VISUAL`, `ON_SCREEN_TEXT`, `DISCOUNT_CODE`, `HASHTAG`, `OTHER`; `id` unic în campanie |
-| deliverables[] | `{ creatorId, slots[{platform, count}], deadline, fee, expectedViews }` | cel puțin un slot; un influencer o singură dată |
+| deliverables[] | `{ creatorId, slots[{platform, count}], deadline, fee, expectedViews, status, invitedAt, respondedAt, declineReason, completedAt }` | cel puțin un slot; un influencer o singură dată. `status`: `INVITED` → `ACCEPTED` \| `DECLINED` (doar brandul creează campanii, influencerul răspunde). `completedAt` = data ultimei postări cerute; onorariul e câștigat atunci. Livrabilele vechi fără `status` sunt tratate ca `ACCEPTED`. |
 | status | `DRAFT` \| `ACTIVE` \| `COMPLETED` \| `CANCELLED` | |
 
-Indexuri: `(brandId, createdAt desc)`, `festivalId`, `deliverables.creatorId`.
+Indexuri: `(brandId, createdAt desc)`, `festivalId`, `(deliverables.creatorId, endsAt)`.
 
 ### `submissions`
 | Câmp | Tip | Note |
@@ -116,6 +117,7 @@ Index: `(submissionId, capturedAt)`.
 | type | `CAMPAIGN` \| `STAND` | CAMPAIGN cere `campaignId`, STAND cere `standId` |
 | campaignId, submissionId, standId | ObjectId \| null | |
 | brandId, festivalId | ObjectId \| null | copiate pentru verificarea accesului |
+| creatorId | ObjectId \| null | influencerul postării; pentru nota lui și graficul notei |
 | milestone | `24H` \| `7D` \| `MANUAL` | |
 | scheduledFor | Date \| null | termenul până la care raportul folosește snapshot-urile |
 | data | obiect | cifrele înghețate; aceleași pentru pagină și PDF |

@@ -2,14 +2,14 @@ import { randomUUID } from "node:crypto";
 import { type FilterQuery, Types } from "mongoose";
 import type { DataSource } from "../../core/db/enums.js";
 import { DATA_SOURCES } from "../../core/db/enums.js";
-import { notFound, validationError } from "../../core/errors/httpErrors.js";
+import { conflict, notFound, validationError } from "../../core/errors/httpErrors.js";
 import { type Pagination, pageMeta, toSkip } from "../../core/utils/pagination.js";
 import { OrganizationModel } from "../organizations/organizations.model.js";
 import { ensureTrackingLink, trackingFields } from "../tracking/trackingLinks.service.js";
 import { TrackingLinkModel } from "../tracking/trackingLinks.model.js";
 import { ReportModel } from "../reports/reports.model.js";
 import { type Submission, SPONSOR_VISIBLE_STATUSES, SubmissionModel } from "../submissions/submissions.model.js";
-import { type Campaign, CampaignModel } from "./campaigns.model.js";
+import { type Campaign, CampaignModel, deliverableStatus } from "./campaigns.model.js";
 import type { CampaignOptions, CampaignVideo, CreateCampaign, VideoState } from "./campaigns.types.js";
 
 type CampaignRow = Campaign & { _id: Types.ObjectId };
@@ -27,6 +27,8 @@ function campaignFields(campaign: CampaignRow) {
     festivalId: campaign.festivalId ? String(campaign.festivalId) : null,
     title: campaign.title,
     product: campaign.product,
+    startsAt: campaign.startsAt ?? null,
+    endsAt: campaign.endsAt ?? null,
     discountCode: campaign.discountCode ?? null,
     targetUrl: campaign.targetUrl ?? null,
     requirements: campaign.requirements.map(({ id, type, text }) => ({ id, type, text })),
@@ -102,14 +104,47 @@ export async function createCampaign(brandId: string, input: CreateCampaign) {
     throw validationError([{ path: "festivalId", message: "Festivalul selectat nu există." }]);
   }
 
+  const now = new Date();
+  const lastDeadline = new Date(Math.max(...input.deliverables.map(({ deadline }) => deadline.getTime())));
   const campaign = await CampaignModel.create({
     ...input,
     brandId,
+    startsAt: input.startsAt ?? now,
+    endsAt: input.endsAt ?? lastDeadline,
     requirements: input.requirements.map((requirement) => ({ ...requirement, id: requirement.id ?? randomUUID() })),
+    // Doar brandul face campanii; fiecare influencer primește o invitație pe care o acceptă sau o refuză.
+    deliverables: input.deliverables.map((deliverable) => ({ ...deliverable, status: "INVITED", invitedAt: now })),
   });
   await Promise.all(campaign.deliverables.map(({ creatorId }) => ensureTrackingLink(campaign, creatorId)));
   const [data] = await describeCampaigns([campaign.toObject()], { brandId });
   return data!;
+}
+
+/**
+ * Răspunsul influencerului la invitație. Se poate răspunde o singură dată, doar cât campania e activă.
+ * Actualizare atomică: două cereri simultane nu pot schimba răspunsul.
+ */
+export async function respondToInvitation(
+  campaignId: string, creatorId: string, decision: "ACCEPTED" | "DECLINED", reason?: string,
+) {
+  const result = await CampaignModel.updateOne(
+    { _id: campaignId, status: "ACTIVE", deliverables: { $elemMatch: { creatorId, status: "INVITED" } } },
+    { $set: {
+      "deliverables.$.status": decision,
+      "deliverables.$.respondedAt": new Date(),
+      "deliverables.$.declineReason": decision === "DECLINED" ? reason || null : null,
+    } },
+  );
+  if (result.modifiedCount === 0) {
+    const campaign = await CampaignModel.findOne({ _id: campaignId, "deliverables.creatorId": creatorId })
+      .select("status deliverables").lean();
+    if (!campaign) throw notFound("Campania nu există.");
+    const current = campaign.deliverables.find((item) => String(item.creatorId) === creatorId);
+    if (current && deliverableStatus(current) === decision) return getCampaign(campaignId, { "deliverables.creatorId": creatorId });
+    if (campaign.status !== "ACTIVE") throw conflict("Campania nu mai este activă.");
+    throw conflict("Ai răspuns deja la această invitație.");
+  }
+  return getCampaign(campaignId, { "deliverables.creatorId": creatorId });
 }
 
 export async function updateCampaignCpm(id: string, brandId: string, cpm: number) {
@@ -212,6 +247,11 @@ async function describeCampaigns(campaigns: CampaignRow[], scope: CampaignScope)
           deadline: deliverable.deadline,
           fee: deliverable.fee,
           expectedViews: deliverable.expectedViews,
+          status: deliverableStatus(deliverable),
+          invitedAt: deliverable.invitedAt ?? null,
+          respondedAt: deliverable.respondedAt ?? null,
+          declineReason: deliverable.declineReason ?? null,
+          completedAt: deliverable.completedAt ?? null,
           trackingLink: links.get(`${fields.id}:${creator}`) ?? null,
           slots: deliverable.slots.map(({ platform, count }) => {
             const slotVideos = creatorVideos.filter((video) => video.platform === platform && video.slotNumber <= count);

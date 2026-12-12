@@ -1,6 +1,7 @@
 import { Types } from "mongoose";
 import { notFound } from "../../core/errors/httpErrors.js";
-import { CampaignModel } from "../campaigns/campaigns.model.js";
+import { CampaignModel, deliverableStatus } from "../campaigns/campaigns.model.js";
+import { influencerCalendar, influencerEarnings, influencerScore } from "./influencerHome.service.js";
 import { latestCampaignVideos, reportSource } from "../campaigns/campaigns.service.js";
 import type { CampaignVideo, VideoViews } from "../campaigns/campaigns.types.js";
 import { ConnectedAccountModel } from "../connected-accounts/connectedAccounts.model.js";
@@ -38,8 +39,13 @@ export async function influencerAccount(organizationId: string, email: string, u
 
 export async function influencerDashboard(organizationId: string) {
   const creatorId = new Types.ObjectId(organizationId);
-  const campaigns = await CampaignModel.find({ "deliverables.creatorId": creatorId })
-    .select("title status deliverables").lean();
+  const allCampaigns = await CampaignModel.find({ "deliverables.creatorId": creatorId })
+    .select("title status deliverables brandId startsAt endsAt").lean();
+  // Cifrele de lucru (termene, vizualizări, câștiguri totale) țin doar de campaniile acceptate.
+  const campaigns = allCampaigns.filter((campaign) => {
+    const deliverable = campaign.deliverables.find((item) => item.creatorId.equals(creatorId));
+    return deliverable && deliverableStatus(deliverable) === "ACCEPTED";
+  });
   const campaignIds = campaigns.map(({ _id }) => _id);
   const videos = await latestCampaignVideos(campaignIds, { creatorId, status: "POSTED" });
   const submissionIds = videos.map(({ id }) => new Types.ObjectId(id));
@@ -123,7 +129,20 @@ export async function influencerDashboard(organizationId: string) {
   const averageScore = scoredReports.length
     ? scoredReports.reduce((sum, { score }) => sum + (score ?? 0), 0) / scoredReports.length
     : null;
+  const [calendar, score] = await Promise.all([
+    influencerCalendar(creatorId, allCampaigns),
+    influencerScore(creatorId),
+  ]);
+  const pendingInvitations = allCampaigns.filter((campaign) => {
+    const deliverable = campaign.deliverables.find((item) => item.creatorId.equals(creatorId));
+    return campaign.status === "ACTIVE" && deliverable && deliverableStatus(deliverable) === "INVITED";
+  }).length;
   return {
+    // Pagina „Acasă”: calendar, nota cu variația pe 30 de zile, graficul notei, câștigurile pe 30 de zile.
+    calendar,
+    score,
+    earnings: influencerEarnings(creatorId, campaigns),
+    pendingInvitations,
     earned,
     averageScore,
     scoreSources: [...new Set(scoredReports.map(({ data }) => reportSource(data)))],

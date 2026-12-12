@@ -46,7 +46,7 @@ describe.runIf(available)("aprobări, postări și mesaje", () => {
       requirements: [{ id: "cod", type: "DISCOUNT_CODE", text: "Arată codul FINAL15" }],
       deliverables: recipients.map((creatorId) => ({
         creatorId, slots: [{ platform: "TIKTOK", count: 1 }],
-        fee: 1000, expectedViews: 1000, deadline: new Date("2030-07-12T16:00:00Z"),
+        fee: 1000, expectedViews: 1000, deadline: new Date("2030-07-12T16:00:00Z"), status: "ACCEPTED",
       })),
     });
   }

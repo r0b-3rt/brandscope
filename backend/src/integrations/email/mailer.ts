@@ -102,3 +102,49 @@ export function sendAccountExistsEmail(to: string, loginLink: string, forgotLink
       `Intră în cont: ${loginLink}. Ai uitat parola? ${forgotLink}`,
   });
 }
+
+export interface CampaignInvitationMail {
+  creatorName: string;
+  brandName: string;
+  title: string;
+  product: string;
+  /** Deja formatate pentru afișare („1.500 lei”, „22.12.2026, 23:59”). */
+  fee: string;
+  deadline: string;
+  expiresAt: string;
+  link: string;
+}
+
+export function sendCampaignInvitationEmail(to: string, mail: CampaignInvitationMail): Promise<void> {
+  return send({
+    to,
+    subject: `${mail.brandName} te invită în campania „${mail.title}”`,
+    template: "campaign-invitation",
+    vars: { ...mail },
+    text:
+      `Salut, ${mail.creatorName}! ${mail.brandName} te invită în campania „${mail.title}” (${mail.product}). ` +
+      `Onorariu: ${mail.fee}. Termen pentru clipuri: ${mail.deadline}. Răspunde până la ${mail.expiresAt}: ${mail.link}`,
+    devLink: mail.link,
+  });
+}
+
+export interface CampaignUpdateMail {
+  /** Titlul mare din email, ex. „Iulia SCS a acceptat invitația”. */
+  heading: string;
+  /** Un paragraf cu ce s-a întâmplat. */
+  message: string;
+  link: string;
+  linkLabel: string;
+}
+
+/** Notificări scurte despre o campanie: răspuns la invitație, invitație retrasă, campanie anulată. */
+export function sendCampaignUpdateEmail(to: string, mail: CampaignUpdateMail): Promise<void> {
+  return send({
+    to,
+    subject: mail.heading,
+    template: "campaign-update",
+    vars: { ...mail },
+    text: `${mail.heading}. ${mail.message} ${mail.linkLabel}: ${mail.link}`,
+    devLink: mail.link,
+  });
+}

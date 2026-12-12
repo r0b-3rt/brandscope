@@ -71,7 +71,7 @@ describe.runIf(toolsAvailable.every(Boolean))("upload video și worker BullMQ", 
       brandId: brand._id, title: "Test", product: "Produs", budget: 1000, cpm: 1000,
       requirements, deliverables: [{
         creatorId: creator.id, slots: [{ platform: "TIKTOK", count: 1 }],
-        fee: 1000, expectedViews: 1000, deadline: new Date("2030-01-01"),
+        fee: 1000, expectedViews: 1000, deadline: new Date("2030-01-01"), status: "ACCEPTED",
       }],
     });
     const asset = path.join(temp!, "demo.mp4");

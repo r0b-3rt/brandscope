@@ -126,7 +126,9 @@ describe.runIf(available)("seed de demo", () => {
       expect(r.score).toBeLessThanOrEqual(10);
       expect((r.data as { source: string }).source).toBe("MOCK");
     }
-    expect(reports.filter((r) => r.milestone === "7D")).toHaveLength(1); // doar postarea de acum 8 zile
+    // La festival, doar postarea de acum 8 zile are raport de 7 zile; restul sunt din istoricul Iuliei.
+    expect(reports.filter((r) => r.milestone === "7D" && r.festivalId)).toHaveLength(1);
+    expect(reports.every((r) => r.creatorId)).toBe(true);
     const iulia = await OrganizationModel.findOne({ name: "Iulia SCS" });
     expect(iulia?.rating).not.toBeNull();
   });

@@ -4,7 +4,7 @@ import type { Platform } from "../../core/db/enums.js";
 import { badRequest, conflict, notFound, serviceUnavailable } from "../../core/errors/httpErrors.js";
 import { InvalidVideoError, probeVideo } from "../../integrations/ffmpeg/video.js";
 import { storagePath, videoHash } from "../../integrations/storage/storage.js";
-import { CampaignModel } from "../campaigns/campaigns.model.js";
+import { CampaignModel, deliverableStatus } from "../campaigns/campaigns.model.js";
 import { type SubmissionDocument, SubmissionModel } from "./submissions.model.js";
 import type { UploadVideo } from "./submissions.schema.js";
 
@@ -13,6 +13,12 @@ export async function requireUploadCampaign(campaignId: string, creatorId: strin
     .select("status deliverables").lean();
   if (!campaign) throw notFound("Campania nu există.");
   if (campaign.status !== "ACTIVE") throw conflict("Poți încărca un video doar într-o campanie activă.");
+  const deliverable = campaign.deliverables.find((item) => String(item.creatorId) === String(creatorId));
+  if (deliverable && deliverableStatus(deliverable) !== "ACCEPTED") {
+    throw conflict(deliverableStatus(deliverable) === "INVITED"
+      ? "Acceptă mai întâi invitația la campanie."
+      : "Ai refuzat această campanie.");
+  }
   return campaign;
 }
 

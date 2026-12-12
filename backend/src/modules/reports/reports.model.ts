@@ -26,6 +26,8 @@ const reportSchema = new Schema(
     },
     brandId: { type: Schema.Types.ObjectId, ref: "Organization", default: null },
     festivalId: { type: Schema.Types.ObjectId, ref: "Organization", default: null },
+    /** Influencerul postării (doar CAMPAIGN). Pentru nota influencerului și graficul ei în timp. */
+    creatorId: { type: Schema.Types.ObjectId, ref: "Organization", default: null },
     milestone: { type: String, enum: REPORT_MILESTONES, required: true, default: "MANUAL" },
     scheduledFor: { type: Date, default: null },
     generationToken: { type: String, select: false, default: null },
@@ -42,6 +44,7 @@ const reportSchema = new Schema(
 reportSchema.index({ brandId: 1, createdAt: -1 });
 reportSchema.index({ festivalId: 1, createdAt: -1 });
 reportSchema.index({ campaignId: 1, createdAt: -1 });
+reportSchema.index({ creatorId: 1, status: 1, createdAt: 1 });
 reportSchema.index({ type: 1, status: 1, scheduledFor: 1 });
 reportSchema.index({ standId: 1, createdAt: -1 });
 // Un singur raport automat (24H/7D) per postare.

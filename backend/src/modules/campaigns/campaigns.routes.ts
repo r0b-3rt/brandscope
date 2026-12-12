@@ -10,7 +10,9 @@ import { sponsorSalesRouter } from "../sales-data/sales-data.routes.js";
 import { sponsorReportRouter } from "../reports/reports.routes.js";
 import { sponsorSubmissionRouter } from "../submissions/submissions.routes.js";
 import * as controller from "./campaigns.controller.js";
-import { campaignOptionsSchema, campaignParamsSchema, cpmSchema, createCampaignSchema } from "./campaigns.schema.js";
+import {
+  campaignOptionsSchema, campaignParamsSchema, cpmSchema, createCampaignSchema, respondInvitationSchema,
+} from "./campaigns.schema.js";
 
 export const sponsorRouter = Router();
 export const influencerCampaignRouter = Router();
@@ -34,3 +36,10 @@ sponsorRouter.patch("/campaigns/:id/cpm", validate({ params: campaignParamsSchem
 
 influencerCampaignRouter.get("/", list, controller.list);
 influencerCampaignRouter.get("/:id", id, controller.detail);
+// Doar brandul face campanii; influencerul acceptă sau refuză invitația.
+influencerCampaignRouter.post("/:id/accept", id, controller.acceptInvitation);
+influencerCampaignRouter.post(
+  "/:id/decline",
+  validate({ params: campaignParamsSchema, body: respondInvitationSchema }),
+  controller.declineInvitation,
+);

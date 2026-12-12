@@ -19,8 +19,11 @@ export async function processReport(id: string, lastAttempt: boolean) {
   const filter = { _id: id, generationToken: token, status: "GENERATING" };
   try {
     const data = await buildCampaignReport(report);
+    const submission = report.submissionId
+      ? await SubmissionModel.findById(report.submissionId).select("creatorId").lean()
+      : null;
     const result = await ReportModel.updateOne(filter, {
-      $set: { data, score: data.score.score, status: "READY", error: null },
+      $set: { data, score: data.score.score, status: "READY", error: null, creatorId: submission?.creatorId ?? null },
       $unset: { generationToken: "" },
     });
     if (result.modifiedCount) await refreshCreatorRating(report.submissionId).catch(() => {

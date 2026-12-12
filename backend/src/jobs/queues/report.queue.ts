@@ -19,7 +19,7 @@ const milestoneHours = { "24H": 24, "7D": 168 } as const;
 export async function schedulePostedReports(now: Date) {
   const submissions = await SubmissionModel.find({
     status: "POSTED", reportsScheduledAt: null, "postLinks.0": { $exists: true },
-  }).sort({ _id: 1 }).limit(100).select("campaignId postLinks").lean();
+  }).sort({ _id: 1 }).limit(100).select("campaignId creatorId postLinks").lean();
   for (const submission of submissions) {
     const post = submission.postLinks[0];
     const campaign = await CampaignModel.findById(submission.campaignId).select("brandId festivalId").lean();
@@ -28,7 +28,8 @@ export async function schedulePostedReports(now: Date) {
         const filter = { submissionId: submission._id, milestone };
         await ReportModel.updateOne(filter, {
           $setOnInsert: { ...filter, type: "CAMPAIGN", status: "PENDING", campaignId: campaign._id,
-            brandId: campaign.brandId, festivalId: campaign.festivalId, createdAt: now, updatedAt: now,
+            brandId: campaign.brandId, festivalId: campaign.festivalId, creatorId: submission.creatorId,
+            createdAt: now, updatedAt: now,
             scheduledFor: new Date(post.postedAt.getTime() + hours * HOUR) },
         }, { upsert: true, timestamps: false }).catch((error: { code?: number }) => {
           if (error.code !== 11000) throw error;

@@ -65,6 +65,9 @@ interface DeliverablePlan {
   /** Cerințele trecute (implicit toate). */
   passed?: string[];
   clicksNow?: number;
+  /** Răspunsul la invitație (implicit ACCEPTED). INVITED/DECLINED nu au clipuri. */
+  invitation?: "INVITED" | "DECLINED";
+  declineReason?: string;
 }
 
 interface CampaignPlan {
@@ -76,6 +79,12 @@ interface CampaignPlan {
   cpm: number;
   requirements?: VideoBrief;
   deliverables: DeliverablePlan[];
+  /** Perioada campaniei, în zile față de azi. Implicit: acum 12 zile → ultimul termen. */
+  startsInDays?: number;
+  endsInDays?: number;
+  status?: "ACTIVE" | "COMPLETED";
+  /** Campanie din afara festivalului (istoricul influencerului). */
+  outsideFestival?: boolean;
 }
 
 /** Bani în subunitate. CPM 25 lei = 2.500 bani. */
@@ -276,6 +285,71 @@ const CAMPAIGNS: CampaignPlan[] = [
       },
     ],
   },
+  // Invitație nouă pentru Iulia, încă fără răspuns (apare în calendar și în „Invitații”).
+  {
+    key: "ritm-lansare",
+    sponsor: "ritm",
+    title: "Lansarea căștilor Ritm One Pro",
+    product: "Căști wireless Ritm One Pro",
+    discountCode: "RITMPRO",
+    cpm: 3_200,
+    startsInDays: 3,
+    endsInDays: 14,
+    deliverables: [
+      { creator: "iulia", platform: "TIKTOK", fee: 130_000, expectedViews: 55_000, deadlineInDays: 10, state: "NOT_STARTED", invitation: "INVITED" },
+      { creator: "maria", platform: "INSTAGRAM", fee: 70_000, expectedViews: 25_000, deadlineInDays: 10, state: "NOT_STARTED",
+        invitation: "DECLINED", declineReason: "Nu am timp în perioada asta, poate data viitoare." },
+    ],
+  },
+  // Istoricul Iuliei din afara festivalului: dă graficul notei și variația față de acum 30 de zile.
+  {
+    key: "pixel-primavara",
+    sponsor: "pixel",
+    title: "Pixel Mobile pentru creatori",
+    product: "Abonament Pixel Mobile",
+    discountCode: "PIXEL5",
+    cpm: 3_500,
+    startsInDays: -85,
+    endsInDays: -70,
+    status: "COMPLETED",
+    outsideFestival: true,
+    deliverables: [
+      { creator: "iulia", platform: "TIKTOK", fee: 80_000, expectedViews: 40_000, deadlineInDays: -72, state: "POSTED",
+        postedDay: -74, postedHour: 18, viewsNow: 31_000, passed: ["r1", "r2"], clicksNow: 210 },
+    ],
+  },
+  {
+    key: "brizo-mai",
+    sponsor: "brizo",
+    title: "Gelato artizanal Brizo",
+    product: "Gelato artizanal",
+    discountCode: "MAI10",
+    cpm: 2_400,
+    startsInDays: -55,
+    endsInDays: -42,
+    status: "COMPLETED",
+    outsideFestival: true,
+    deliverables: [
+      { creator: "iulia", platform: "TIKTOK", fee: 90_000, expectedViews: 40_000, deadlineInDays: -44, state: "POSTED",
+        postedDay: -46, postedHour: 17, viewsNow: 44_000, passed: ["r1", "r2"], clicksNow: 390 },
+    ],
+  },
+  {
+    key: "racoare-iunie",
+    sponsor: "racoare",
+    title: "Limonadă pentru sesiune",
+    product: "Limonadă cu mentă",
+    discountCode: "SESIUNE",
+    cpm: 2_200,
+    startsInDays: -30,
+    endsInDays: -18,
+    status: "COMPLETED",
+    outsideFestival: true,
+    deliverables: [
+      { creator: "iulia", platform: "TIKTOK", fee: 100_000, expectedViews: 45_000, deadlineInDays: -20, state: "POSTED",
+        postedDay: -22, postedHour: 19, viewsNow: 61_000, clicksNow: 640 },
+    ],
+  },
 ];
 
 type Requirement = NonNullable<CampaignPlan["requirements"]>[number];
@@ -472,31 +546,47 @@ export async function runDemoSeed({ now = new Date(), storageDir = DEFAULT_STORA
     const brandId = sponsors.get(plan.sponsor)!;
     const requirements = plan.requirements ?? defaultRequirements(sponsor.name, plan.product, plan.discountCode);
     const targetUrl = `https://${plan.sponsor}.example.com/beach-please`;
+    const startsInDays = plan.startsInDays ?? -12;
+    const endsInDays = plan.endsInDays ?? Math.max(...plan.deliverables.map((d) => d.deadlineInDays));
+    const invitedAt = bucharestAt(now, startsInDays - 3, 10);
     const campaign = await CampaignModel.create({
       brandId,
-      festivalId: festival._id,
+      festivalId: plan.outsideFestival ? null : festival._id,
       title: plan.title,
       product: plan.product,
+      startsAt: bucharestAt(now, startsInDays, 0),
+      endsAt: bucharestAt(now, endsInDays, 23, 59),
       discountCode: plan.discountCode,
       targetUrl,
       budget: plan.deliverables.reduce((sum, d) => sum + d.fee, 0),
       cpm: plan.cpm,
       requirements,
-      deliverables: plan.deliverables.map((d) => ({
-        creatorId: creators.get(d.creator)!,
-        slots: [{ platform: d.platform, count: 1 }],
-        deadline: bucharestAt(now, d.deadlineInDays, 23, 59),
-        fee: d.fee,
-        expectedViews: d.expectedViews,
-      })),
-      status: "ACTIVE",
-      createdAt: addDays(now, -12),
+      deliverables: plan.deliverables.map((d) => {
+        const status = d.invitation ?? "ACCEPTED";
+        return {
+          creatorId: creators.get(d.creator)!,
+          slots: [{ platform: d.platform, count: 1 }],
+          deadline: bucharestAt(now, d.deadlineInDays, 23, 59),
+          fee: d.fee,
+          expectedViews: d.expectedViews,
+          status,
+          invitedAt,
+          respondedAt: status === "INVITED" ? null : addDays(invitedAt, 1),
+          declineReason: status === "DECLINED" ? d.declineReason ?? null : null,
+          // Un singur clip per livrabil: e complet la postare.
+          completedAt: d.state === "POSTED" ? bucharestAt(now, d.postedDay!, d.postedHour!) : null,
+        };
+      }),
+      status: plan.status ?? "ACTIVE",
+      createdAt: invitedAt,
     });
     if (plan.key === "cartofiseria-live") liveCampaignId = String(campaign._id);
 
     for (const d of plan.deliverables) {
+      if (d.invitation) continue;
       const creatorId = creators.get(d.creator)!;
-      const linkCode = plan.key === "cartofiseria-live" ? `${d.creator}-final` : `${d.creator}-${plan.sponsor}`;
+      const linkCode = plan.key === "cartofiseria-live" ? `${d.creator}-final`
+        : plan.outsideFestival ? `${d.creator}-${plan.key}` : `${d.creator}-${plan.sponsor}`;
       await TrackingLinkModel.create({
         code: linkCode,
         campaignId: campaign._id,
@@ -575,6 +665,8 @@ export async function runDemoSeed({ now = new Date(), storageDir = DEFAULT_STORA
       const submission = await SubmissionModel.create({
         ...base,
         status: "POSTED",
+        // Rapoartele le face seed-ul mai jos; coada de rapoarte nu le mai programează a doua oară.
+        reportsScheduledAt: now,
         sponsorDecision: { decision: "APPROVED", message: "Arată foarte bine, poți posta!", at: addHours(postedAt, -20) },
         postLinks: [{ url, externalId, postedAt }],
       });
@@ -741,7 +833,8 @@ export async function runDemoSeed({ now = new Date(), storageDir = DEFAULT_STORA
         campaignId: p.campaignId,
         submissionId: p.submissionId,
         brandId: p.brandId,
-        festivalId: festival._id,
+        festivalId: p.campaign.outsideFestival ? null : festival._id,
+        creatorId: p.creatorId,
         milestone,
         status: "READY",
         score: data.score.score,
