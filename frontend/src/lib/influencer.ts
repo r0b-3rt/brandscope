@@ -1,7 +1,7 @@
 import { api } from "./api";
 import type { CampaignDetail } from "./sponsor";
 
-// Contractul cu backend-ul: backend/docs/api.md, secțiunea „Pagini de influencer”.
+// Contractul cu backend-ul: docs/api.md, secțiunea „Pagini de influencer”.
 
 export type Platform = "TIKTOK" | "INSTAGRAM" | "YOUTUBE";
 

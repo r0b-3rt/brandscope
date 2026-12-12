@@ -3,7 +3,7 @@ import type { Platform } from "./influencer";
 import type { CampaignDetail } from "./sponsor";
 
 // Spațiul de lucru al unei campanii: clipurile (versiuni, analiza AI, aprobare, postare) și rapoartele.
-// Contractul cu backend-ul: backend/docs/api.md, secțiunile „Trimitere, aprobare și postare” și „Rapoarte”.
+// Contractul cu backend-ul: docs/api.md, secțiunile „Trimitere, aprobare și postare” și „Rapoarte”.
 
 export type Role = "BRAND" | "CREATOR";
 export type SubmissionStatus = "UPLOADED" | "ANALYZING" | "ANALYZED" | "ANALYSIS_FAILED" | "SENT" | "CHANGES_REQUESTED" | "APPROVED" | "POSTED";
