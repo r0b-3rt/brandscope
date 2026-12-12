@@ -29,6 +29,13 @@ export const envSchema = z.object({
   SMTP_PORT: z.coerce.number().int().default(587),
   SMTP_USER: optionalString,
   SMTP_PASS: optionalString,
+  /**
+   * Trimitere prin API-ul Gmail (HTTPS, portul 443) în loc de SMTP. Pentru găzduiri care blochează SMTP
+   * (ex. Railway pe planurile de bază). Valorile vin din Google Cloud (client OAuth) și OAuth Playground.
+   */
+  GMAIL_CLIENT_ID: optionalString,
+  GMAIL_CLIENT_SECRET: optionalString,
+  GMAIL_REFRESH_TOKEN: optionalString,
   MAIL_FROM: z.string().default("BrandScope <no-reply@brandscope.local>"),
   /** Verifică parolele noi în Have I Been Pwned (trimite doar 5 caractere din SHA-1). */
   PASSWORD_BREACH_CHECK: z.preprocess(
@@ -76,8 +83,11 @@ export function parseEnv(source: NodeJS.ProcessEnv): Env {
   }
   // În producție emailurile (confirmare, resetare parolă) trebuie să plece de-adevăratelea,
   // altfel linkurile ar ajunge în loguri.
-  if (env.NODE_ENV === "production" && !env.SMTP_HOST) {
-    throw new EnvError(["SMTP_HOST e obligatoriu în producție (emailurile de confirmare și resetare)"]);
+  const gmailApi = env.GMAIL_CLIENT_ID && env.GMAIL_CLIENT_SECRET && env.GMAIL_REFRESH_TOKEN;
+  if (env.NODE_ENV === "production" && !env.SMTP_HOST && !gmailApi) {
+    throw new EnvError([
+      "în producție e nevoie de SMTP_HOST sau de GMAIL_CLIENT_ID + GMAIL_CLIENT_SECRET + GMAIL_REFRESH_TOKEN (emailurile de confirmare și resetare)",
+    ]);
   }
   return env;
 }
