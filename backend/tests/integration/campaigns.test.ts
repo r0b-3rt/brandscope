@@ -69,7 +69,11 @@ describe.runIf(available)("campanii și pagini de influencer", () => {
     expect((await request(app).get(path)).status).toBe(401);
     expect((await post(creator, campaign("Refuzată"))).status).toBe(403);
 
-    const created = await post(brand, { ...campaign("Prima"), brandId: otherBrand.id });
+    // Câmpurile necunoscute (ex. alt brandId) sunt refuzate, nu ignorate.
+    const injected = await post(brand, { ...campaign("Prima"), brandId: otherBrand.id });
+    expect(injected.status).toBe(400);
+    expect(injected.body.error.details).toEqual([expect.objectContaining({ path: "" })]);
+    const created = await post(brand, campaign("Prima"));
     expect(created.status).toBe(201);
     expect(created.body.data).toMatchObject({
       brandId: brand.id, discountCode: "VARA20", status: "ACTIVE",
@@ -88,7 +92,9 @@ describe.runIf(available)("campanii și pagini de influencer", () => {
     const mine = await request(app).get(`${influencer}/campaigns/${id}`).set("Authorization", creator.authorization);
     expect(mine.status).toBe(200);
     expect(mine.body.data.deliverables.map((item: { creatorId: string }) => item.creatorId)).toEqual([creator.id]);
-    expect(mine.body.data).not.toHaveProperty("budget");
+    // Aceleași chei ca la sponsor; câmpurile comerciale ale brandului vin goale.
+    expect(Object.keys(mine.body.data)).toEqual(Object.keys(created.body.data));
+    expect(mine.body.data).toMatchObject({ budget: null, cpm: null, summary: { reservedBudget: null } });
     expect((await request(app).get(`${influencer}/campaigns/${id}`).set("Authorization", stranger.authorization)).status).toBe(404);
 
     const foreign = await post(otherBrand, campaign("Străină"));
@@ -157,7 +163,7 @@ describe.runIf(available)("campanii și pagini de influencer", () => {
     });
     const dashboard = await request(app).get(`${sponsor}/dashboard`).set("Authorization", brand.authorization);
     expect(dashboard.body.data).toMatchObject({
-      influencerCount: 2, postedVideos: 1, recentReports: [{ campaignId, score: 8, source: "MOCK" }],
+      influencerCount: 0, pendingInvitations: 4, postedVideos: 1, recentReports: [{ campaignId, score: 8, source: "MOCK" }],
     });
     const empty = await request(app).get(`${sponsor}/dashboard`).set("Authorization", otherBrand.authorization);
     expect(empty.body.data).toMatchObject({ postedVideos: 0, recentReports: [] });

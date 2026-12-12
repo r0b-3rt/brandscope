@@ -1,7 +1,7 @@
 import { Types } from "mongoose";
 import { conflict, notFound } from "../../core/errors/httpErrors.js";
 import { festivalProfit } from "../../core/utils/metrics.js";
-import { CampaignModel } from "../campaigns/campaigns.model.js";
+import { CampaignModel, deliverableStatus } from "../campaigns/campaigns.model.js";
 import { festivalStands, heatmap, standPostEffect, trafficSources } from "../live/live.service.js";
 import { StandModel } from "../live/stands.model.js";
 import { latestViews } from "../metrics/latestViews.js";
@@ -27,11 +27,12 @@ export async function festivalDashboard(festivalId: string, now = new Date()) {
   const [festival, stands, campaigns] = await Promise.all([
     OrganizationModel.findOne({ _id: festivalId, type: "FESTIVAL" }).lean(),
     StandModel.find({ festivalId }).select("brandId fee calibration").lean(),
-    CampaignModel.find({ festivalId }).select("brandId deliverables.creatorId").lean(),
+    CampaignModel.find({ festivalId, status: { $ne: "DRAFT" } }).select("brandId deliverables.creatorId deliverables.status").lean(),
   ]);
   if (!festival) throw notFound("Festivalul nu există.");
   const sponsors = new Set([...stands.map((s) => String(s.brandId)), ...campaigns.map((c) => String(c.brandId))]);
-  const influencers = new Set(campaigns.flatMap((c) => c.deliverables.map((d) => String(d.creatorId))));
+  const influencers = new Set(campaigns.flatMap((c) => c.deliverables
+    .filter((d) => deliverableStatus(d) === "ACCEPTED").map((d) => String(d.creatorId))));
   const posts = await SubmissionModel.countDocuments({ campaignId: { $in: campaigns.map((c) => c._id) }, status: "POSTED" });
   const fees = stands.map((s) => s.fee);
   const calibration = new Map(stands.map((s) => [String(s._id), s.calibration]));

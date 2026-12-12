@@ -5,6 +5,7 @@ import { env } from "./config/env.js";
 import { logger } from "./config/logger.js";
 import { connectRedis, disconnectRedis } from "./config/redis.js";
 import { startReportWorker } from "./jobs/queues/report.queue.js";
+import { startCampaignLifecycle } from "./modules/campaigns/campaignLifecycle.service.js";
 import { startVideoAnalysisWorker } from "./jobs/workers/index.js";
 import { attachRealtime, closeRealtime } from "./realtime/socket.js";
 
@@ -25,6 +26,8 @@ async function main() {
 
   const videoWorker = startVideoAnalysisWorker();
   const reportWorker = startReportWorker();
+  // Invitațiile fără răspuns expiră și campaniile ajunse la `endsAt` se încheie singure.
+  const campaignLifecycle = startCampaignLifecycle();
 
   server.listen(env.PORT, () => {
     logger.info(`API pornit pe http://localhost:${env.PORT}/api (DATA_MODE=${env.DATA_MODE})`);
@@ -35,6 +38,7 @@ async function main() {
     if (closing) return;
     closing = true;
     logger.info({ signal }, "Oprire...");
+    campaignLifecycle.close();
     await closeRealtime();
     server.close();
     await Promise.allSettled([videoWorker?.close(), reportWorker?.close()]);

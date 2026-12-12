@@ -82,7 +82,7 @@ interface CampaignPlan {
   /** Perioada campaniei, în zile față de azi. Implicit: acum 12 zile → ultimul termen. */
   startsInDays?: number;
   endsInDays?: number;
-  status?: "ACTIVE" | "COMPLETED";
+  status?: "DRAFT" | "ACTIVE" | "COMPLETED";
   /** Campanie din afara festivalului (istoricul influencerului). */
   outsideFestival?: boolean;
 }
@@ -283,6 +283,22 @@ const CAMPAIGNS: CampaignPlan[] = [
         passed: ["r1"],
         clicksNow: 340,
       },
+    ],
+  },
+  // Ciornă a Cartofiseriei: încă nepublicată, invizibilă pentru influenceri.
+  {
+    key: "cartofiseria-draft",
+    sponsor: "cartofiseria",
+    title: "Cartofi de iarnă (ciornă)",
+    product: "Cartofi cu brânză și smântână",
+    discountCode: "IARNA10",
+    cpm: 2_500,
+    startsInDays: 20,
+    endsInDays: 40,
+    status: "DRAFT",
+    outsideFestival: true,
+    deliverables: [
+      { creator: "tudor", platform: "TIKTOK", fee: 90_000, expectedViews: 40_000, deadlineInDays: 35, state: "NOT_STARTED" },
     ],
   },
   // Invitație nouă pentru Iulia, încă fără răspuns (apare în calendar și în „Invitații”).
@@ -547,8 +563,11 @@ export async function runDemoSeed({ now = new Date(), storageDir = DEFAULT_STORA
     const requirements = plan.requirements ?? defaultRequirements(sponsor.name, plan.product, plan.discountCode);
     const targetUrl = `https://${plan.sponsor}.example.com/beach-please`;
     const startsInDays = plan.startsInDays ?? -12;
-    const endsInDays = plan.endsInDays ?? Math.max(...plan.deliverables.map((d) => d.deadlineInDays));
+    const campaignStatus = plan.status ?? "ACTIVE";
+    // Campaniile de festival active țin cel puțin încă 3 zile, ca verificarea automată să nu le închidă imediat.
+    const endsInDays = plan.endsInDays ?? Math.max(3, ...plan.deliverables.map((d) => d.deadlineInDays));
     const invitedAt = bucharestAt(now, startsInDays - 3, 10);
+    const respondedAt = addDays(invitedAt, 1);
     const campaign = await CampaignModel.create({
       brandId,
       festivalId: plan.outsideFestival ? null : festival._id,
@@ -562,28 +581,48 @@ export async function runDemoSeed({ now = new Date(), storageDir = DEFAULT_STORA
       cpm: plan.cpm,
       requirements,
       deliverables: plan.deliverables.map((d) => {
+        const deadline = bucharestAt(now, d.deadlineInDays, 23, 59);
+        if (campaignStatus === "DRAFT") {
+          return { creatorId: creators.get(d.creator)!, slots: [{ platform: d.platform, count: 1 }], deadline,
+            fee: d.fee, expectedViews: d.expectedViews, status: "DRAFT", history: [] };
+        }
         const status = d.invitation ?? "ACCEPTED";
+        const completedAt = d.state === "POSTED" ? bucharestAt(now, d.postedDay!, d.postedHour!) : null;
+        // Invitațiile fără răspuns expiră peste 2 zile; celelalte au istoricul complet.
+        const expiresAt = status === "INVITED" ? addDays(now, 2) : addDays(invitedAt, 3);
+        const history = [
+          { type: "INVITED", at: invitedAt, by: "BRAND", fee: d.fee, deadline },
+          ...(status === "INVITED" ? [] : [{
+            type: status, at: respondedAt, by: "CREATOR",
+            reason: status === "DECLINED" ? d.declineReason ?? null : null,
+          }]),
+          ...(completedAt ? [{ type: "COMPLETED", at: completedAt, by: "SYSTEM" }] : []),
+        ];
         return {
           creatorId: creators.get(d.creator)!,
           slots: [{ platform: d.platform, count: 1 }],
-          deadline: bucharestAt(now, d.deadlineInDays, 23, 59),
+          deadline,
           fee: d.fee,
           expectedViews: d.expectedViews,
           status,
-          invitedAt,
-          respondedAt: status === "INVITED" ? null : addDays(invitedAt, 1),
+          invitedAt: status === "INVITED" ? addDays(now, -1) : invitedAt,
+          expiresAt,
+          respondedAt: status === "INVITED" ? null : respondedAt,
           declineReason: status === "DECLINED" ? d.declineReason ?? null : null,
           // Un singur clip per livrabil: e complet la postare.
-          completedAt: d.state === "POSTED" ? bucharestAt(now, d.postedDay!, d.postedHour!) : null,
+          completedAt,
+          history,
         };
       }),
-      status: plan.status ?? "ACTIVE",
+      status: campaignStatus,
+      publishedAt: campaignStatus === "DRAFT" ? null : invitedAt,
+      completedAt: campaignStatus === "COMPLETED" ? bucharestAt(now, endsInDays, 23, 59) : null,
       createdAt: invitedAt,
     });
     if (plan.key === "cartofiseria-live") liveCampaignId = String(campaign._id);
 
     for (const d of plan.deliverables) {
-      if (d.invitation) continue;
+      if (d.invitation || campaignStatus === "DRAFT") continue;
       const creatorId = creators.get(d.creator)!;
       const linkCode = plan.key === "cartofiseria-live" ? `${d.creator}-final`
         : plan.outsideFestival ? `${d.creator}-${plan.key}` : `${d.creator}-${plan.sponsor}`;

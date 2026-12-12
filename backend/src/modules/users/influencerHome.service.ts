@@ -31,13 +31,14 @@ export interface CalendarEvent {
 
 /**
  * Calendarul: începutul și finalul fiecărei campanii și termenul clipurilor influencerului.
- * Campaniile refuzate nu apar.
+ * Apar doar invitațiile fără răspuns și campaniile acceptate (nu cele refuzate, expirate sau retrase).
  */
 export async function influencerCalendar(creatorId: Types.ObjectId, campaigns: CampaignRow[]): Promise<CalendarEvent[]> {
   const mine = campaigns.flatMap((campaign) => {
     const deliverable = campaign.deliverables.find((item) => item.creatorId.equals(creatorId));
-    if (!deliverable || deliverableStatus(deliverable) === "DECLINED") return [];
-    return [{ campaign, deliverable, invitation: deliverableStatus(deliverable) as "INVITED" | "ACCEPTED" }];
+    const status = deliverable ? deliverableStatus(deliverable) : null;
+    if (!deliverable || campaign.status === "DRAFT" || (status !== "INVITED" && status !== "ACCEPTED")) return [];
+    return [{ campaign, deliverable, invitation: status }];
   });
   const brands = await OrganizationModel.find({ _id: { $in: mine.map(({ campaign }) => campaign.brandId) } })
     .select("name").lean();

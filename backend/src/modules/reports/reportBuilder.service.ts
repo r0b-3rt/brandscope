@@ -7,7 +7,7 @@ import {
   formatMultiplier, trafficEffect, viewsProgress,
 } from "../../core/utils/metrics.js";
 import { generateGroundedText } from "../../integrations/ai/llm.client.js";
-import { CampaignModel } from "../campaigns/campaigns.model.js";
+import { CampaignModel, deliverableStatus } from "../campaigns/campaigns.model.js";
 import { StandModel } from "../live/stands.model.js";
 import { MetricSnapshotModel, type MetricSnapshot } from "../metrics/metricSnapshots.model.js";
 import { collectMockSnapshots, snapshotSources } from "../metrics/metricSnapshots.service.js";
@@ -130,7 +130,8 @@ export async function buildCampaignReport(report: ReportDocument) {
     snapshot: snapshot ? snapshotFields(snapshot) : null,
     history: snapshots.reverse().map(({ source, capturedAt, views }) => ({ source, capturedAt, views })),
     expectedViews: deliverable.expectedViews, fee: deliverable.fee,
-    adsBudget: campaign.deliverables.length > 1 ? deliverable.fee : campaign.budget, cpm: campaign.cpm,
+    adsBudget: campaign.deliverables.filter((d) => deliverableStatus(d) === "ACCEPTED").length > 1
+      ? deliverable.fee : campaign.budget, cpm: campaign.cpm,
     brief: {
       summary: video.analysis?.summary ?? null, source: video.analysis?.source ?? null,
       passed: requirements.length && requirements.every(({ passed }) => passed !== null)

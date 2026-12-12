@@ -57,7 +57,12 @@ describe.runIf(available && Boolean(redisReady))("rapoarte și tracking", () => 
       }],
     });
     expect(response.status, JSON.stringify(response.body)).toBe(201);
-    const campaign = response.body.data;
+    // Influencerul acceptă invitația; abia atunci primește linkul scurt.
+    const accepted = await request(app).post(`/api/influencer/campaigns/${response.body.data.id}/accept`)
+      .set("Authorization", creator.authorization);
+    expect(accepted.status, JSON.stringify(accepted.body)).toBe(200);
+    const campaign = (await request(app).get(`/api/sponsor/campaigns/${response.body.data.id}`)
+      .set("Authorization", brand.authorization)).body.data;
     const link = campaign.deliverables[0].trackingLink;
     const creatorDetail = await request(app).get(`/api/influencer/campaigns/${campaign.id}`).set("Authorization", creator.authorization);
     expect(creatorDetail.body.data.deliverables[0].trackingLink.path).toBe(link.path);

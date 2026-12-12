@@ -1,5 +1,5 @@
 import { Types } from "mongoose";
-import { CampaignModel } from "../campaigns/campaigns.model.js";
+import { CampaignModel, deliverableStatus } from "../campaigns/campaigns.model.js";
 import { reportSource } from "../campaigns/campaigns.service.js";
 import { ReportModel } from "../reports/reports.model.js";
 import { SubmissionModel } from "../submissions/submissions.model.js";
@@ -20,7 +20,7 @@ export async function collaborationHistory(brandId: string, creatorIds: (string 
   if (!creatorIds.length) return result;
   const ids = creatorIds.map((id) => new Types.ObjectId(String(id)));
   const campaigns = await CampaignModel.find({ brandId, "deliverables.creatorId": { $in: ids } })
-    .select("title deliverables.creatorId createdAt").lean();
+    .select("title deliverables.creatorId deliverables.status createdAt").lean();
   if (!campaigns.length) return result;
   const titles = new Map(campaigns.map((c) => [String(c._id), c.title]));
   const posted = await SubmissionModel.find({ campaignId: { $in: campaigns.map((c) => c._id) }, creatorId: { $in: ids }, status: "POSTED" })
@@ -34,7 +34,8 @@ export async function collaborationHistory(brandId: string, creatorIds: (string 
   for (const r of reports) if (!latestBySubmission.has(String(r.submissionId))) latestBySubmission.set(String(r.submissionId), r);
 
   for (const creatorId of ids.map(String)) {
-    const own = campaigns.filter((c) => c.deliverables.some((d) => String(d.creatorId) === creatorId));
+    const own = campaigns.filter((c) => c.deliverables.some((d) =>
+      String(d.creatorId) === creatorId && deliverableStatus(d) === "ACCEPTED"));
     if (!own.length) continue;
     const videos = posted.filter((s) => String(s.creatorId) === creatorId);
     const latest = videos.map((v) => latestBySubmission.get(String(v._id))).filter((r) => r !== undefined);

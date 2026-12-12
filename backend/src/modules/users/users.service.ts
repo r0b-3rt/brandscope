@@ -39,7 +39,8 @@ export async function influencerAccount(organizationId: string, email: string, u
 
 export async function influencerDashboard(organizationId: string) {
   const creatorId = new Types.ObjectId(organizationId);
-  const allCampaigns = await CampaignModel.find({ "deliverables.creatorId": creatorId })
+  // Ciornele sponsorului nu sunt vizibile influencerului.
+  const allCampaigns = await CampaignModel.find({ "deliverables.creatorId": creatorId, status: { $ne: "DRAFT" } })
     .select("title status deliverables brandId startsAt endsAt").lean();
   // Cifrele de lucru (termene, vizualizări, câștiguri totale) țin doar de campaniile acceptate.
   const campaigns = allCampaigns.filter((campaign) => {
@@ -135,7 +136,8 @@ export async function influencerDashboard(organizationId: string) {
   ]);
   const pendingInvitations = allCampaigns.filter((campaign) => {
     const deliverable = campaign.deliverables.find((item) => item.creatorId.equals(creatorId));
-    return campaign.status === "ACTIVE" && deliverable && deliverableStatus(deliverable) === "INVITED";
+    return campaign.status === "ACTIVE" && deliverable && deliverableStatus(deliverable) === "INVITED" &&
+      (!deliverable.expiresAt || deliverable.expiresAt > new Date());
   }).length;
   return {
     // Pagina „Acasă”: calendar, nota cu variația pe 30 de zile, graficul notei, câștigurile pe 30 de zile.

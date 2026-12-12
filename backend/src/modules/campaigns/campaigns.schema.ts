@@ -105,7 +105,10 @@ export const createCampaignSchema = campaignFieldsSchema
  * Editare (PATCH): doar câmpurile trimise se schimbă. Ce câmpuri sunt permise depinde de starea campaniei
  * (vezi `editableFields`); verificarea se face în serviciu.
  */
-export const updateCampaignSchema = campaignFieldsSchema.partial().strict()
+export const updateCampaignSchema = campaignFieldsSchema
+  // Fără valoarea implicită `[]`: un PATCH fără `requirements` nu trebuie să șteargă cerințele.
+  .extend({ requirements: z.array(requirementInputSchema) })
+  .partial().strict()
   .refine((value) => Object.keys(value).length > 0, "Trimite cel puțin un câmp de schimbat.")
   .superRefine(checkCampaign);
 
