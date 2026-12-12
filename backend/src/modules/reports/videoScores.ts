@@ -10,7 +10,7 @@ import { ReportModel } from "./reports.model.js";
  */
 const HOUR = 3_600_000;
 
-type ReportLike = { submissionId?: Types.ObjectId | null; createdAt: Date; score?: number | null; data?: unknown };
+type ReportLike = { _id: Types.ObjectId; submissionId?: Types.ObjectId | null; createdAt: Date; score?: number | null; data?: unknown };
 type CoverageData = { asOf?: Date | string; postedAt?: Date | string; simulation?: { hoursSincePost?: number } | null };
 
 /** Câte ore după postare acoperă raportul. */
@@ -25,8 +25,8 @@ export function reportHours(report: Pick<ReportLike, "data">): number {
 export function videoReports<T extends ReportLike>(reports: T[]): Map<string, T> {
   const best = new Map<string, { report: T; hours: number }>();
   for (const report of reports) {
-    if (!report.submissionId) continue;
-    const key = String(report.submissionId);
+    // rapoartele vechi fără clip asociat contează fiecare separat
+    const key = report.submissionId ? String(report.submissionId) : `report:${report._id}`;
     const hours = reportHours(report);
     const current = best.get(key);
     // toleranță de 1 oră: două rapoarte „la 24 de ore” sunt la fel de complete, câștigă cel mai nou
