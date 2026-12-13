@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import Card, { CardLabel } from "@/shared/components/Card";
+import PageBar from "@/shared/components/PageBar";
+import FullDashboardSkeleton from "@/shared/layout/DashboardSkeleton";
 import SponsorShell from "@/shared/layout/SponsorShell";
 import { errorMessage } from "@/shared/lib/api";
 import { useAuth } from "@/features/auth/AuthContext";
@@ -104,16 +106,25 @@ export default function CollaborationPage() {
 
     const t = data?.totals;
 
+    // până sosesc datele, tot ecranul e schelet (și bara din stânga), ca totul să apară deodată
+    if (!data && !error) return <FullDashboardSkeleton variant="campaigns" />;
+
     return (
         <SponsorShell
-            title={data ? tr(`Colaborarea cu ${role === "BRAND" ? data.creator.name : data.brand.name}`, `Collaboration with ${role === "BRAND" ? data.creator.name : data.brand.name}`) : tr("Raportul colaborării", "Collaboration report")}
-            subtitle={data ? `${data.campaign.title} · ${data.campaign.product} · ${tr("toate clipurile", "all the clips")}` : tr("Se încarcă…", "Loading…")}
+            hideHeader
+            fit
+            title={tr("Raportul colaborării", "Collaboration report")}
+            subtitle=""
             roleLabel={role === "BRAND" ? tr("Brand", "Brand") : tr("Influencer", "Influencer")}
+            toolbar={
+                <PageBar
+                    back={`/cont/campanii/${id}`}
+                    backLabel={tr("Înapoi la campanie", "Back to the campaign")}
+                    title={data ? tr(`Colaborarea cu ${role === "BRAND" ? data.creator.name : data.brand.name}`, `Collaboration with ${role === "BRAND" ? data.creator.name : data.brand.name}`) : tr("Raportul colaborării", "Collaboration report")}
+                    subtitle={data ? `${data.campaign.title} · ${data.campaign.product} · ${tr("toate clipurile", "all the clips")}` : tr("Se încarcă…", "Loading…")}
+                />
+            }
         >
-            <Link to={`/cont/campanii/${id}`} className="self-start text-sm text-paper/60 hover:text-paper">
-                ← {tr("Înapoi la campanie", "Back to the campaign")}
-            </Link>
-
             {error && (
                 <Card>
                     <p role="alert" className="text-sm text-red-300">
@@ -121,7 +132,6 @@ export default function CollaborationPage() {
                     </p>
                 </Card>
             )}
-            {!data && !error && <div className="h-96 animate-pulse rounded-3xl border border-paper/10 bg-paper/[0.04]" />}
 
             {data && t && (
                 <div className="fade-in flex flex-col gap-5">

@@ -6,6 +6,8 @@ import { Link, useParams } from "react-router-dom";
 import ContractModal from "@/features/campaigns/contract/ContractModal";
 import { contractNumber } from "@/features/campaigns/contract/ContractView";
 import Card from "@/shared/components/Card";
+import PageBar from "@/shared/components/PageBar";
+import FullDashboardSkeleton from "@/shared/layout/DashboardSkeleton";
 import SponsorShell from "@/shared/layout/SponsorShell";
 import SlotCard from "@/features/campaigns/components/SlotCard";
 import { errorMessage } from "@/shared/lib/api";
@@ -76,23 +78,32 @@ export default function CampaignWorkspacePage() {
     const mine = role === "CREATOR" ? campaign?.deliverables[0] : undefined;
     const left = campaign?.endsAt ? daysUntil(campaign.endsAt) : null;
 
+    // până sosesc datele, tot ecranul e schelet (și bara din stânga), ca totul să apară deodată
+    if (!campaign && !error) return <FullDashboardSkeleton variant="campaigns" />;
+
     return (
         <SponsorShell
+            hideHeader
+            fit
             title={campaign?.title ?? tr("Campanie", "Campaign")}
-            subtitle={campaign ? `${role === "BRAND" ? tr("Campania ta", "Your campaign") : tr(`Cu ${campaign.brandName}`, `With ${campaign.brandName}`)} · ${campaign.product}` : tr("Se încarcă…", "Loading…")}
+            subtitle=""
             roleLabel={role === "BRAND" ? tr("Brand", "Brand") : tr("Influencer", "Influencer")}
-            actions={
-                campaign && (
-                    <button type="button" onClick={() => setContract(true)} className="inline-flex h-11 items-center gap-2 rounded-full border border-paper/20 px-5 text-sm font-medium transition-colors hover:border-accent">
-                        📄 {tr("Contractul", "Agreement")} {campaign.publishedAt ? contractNumber(campaign.id) : ""}
-                    </button>
-                )
+            toolbar={
+                <PageBar
+                    back="/cont/campanii"
+                    backLabel={tr("Toate campaniile", "All campaigns")}
+                    title={campaign?.title ?? tr("Campanie", "Campaign")}
+                    subtitle={campaign ? `${role === "BRAND" ? tr("Campania ta", "Your campaign") : tr(`Cu ${campaign.brandName}`, `With ${campaign.brandName}`)} · ${campaign.product}` : tr("Se încarcă…", "Loading…")}
+                    actions={
+                        campaign && (
+                            <button type="button" onClick={() => setContract(true)} className="inline-flex h-11 items-center gap-2 rounded-full border border-paper/20 px-5 text-sm font-medium transition-colors hover:border-accent">
+                                📄 {tr("Contractul", "Agreement")} {campaign.publishedAt ? contractNumber(campaign.id) : ""}
+                            </button>
+                        )
+                    }
+                />
             }
         >
-            <Link to="/cont/campanii" className="self-start text-sm text-paper/60 hover:text-paper">
-                ← {tr("Toate campaniile", "All campaigns")}
-            </Link>
-
             {error && (
                 <Card className="flex items-center justify-between gap-4">
                     <p role="alert" className="text-sm text-red-300">
@@ -103,8 +114,6 @@ export default function CampaignWorkspacePage() {
                     </button>
                 </Card>
             )}
-
-            {!campaign && !error && <div className="h-64 animate-pulse rounded-3xl border border-paper/10 bg-paper/[0.04]" />}
 
             {campaign && (
                 <div className="fade-in flex flex-col gap-5">

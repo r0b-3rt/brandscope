@@ -2,9 +2,11 @@ import { useI18n } from "@/shared/i18n/LanguageContext";
 import { tr } from "@/shared/i18n/tr";
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import Card, { CardLabel } from "@/shared/components/Card";
+import PageBar from "@/shared/components/PageBar";
+import FullDashboardSkeleton from "@/shared/layout/DashboardSkeleton";
 import SponsorShell from "@/shared/layout/SponsorShell";
 import { errorMessage } from "@/shared/lib/api";
 import { useAuth } from "@/features/auth/AuthContext";
@@ -121,23 +123,32 @@ export default function ReportPage() {
     const d = report?.data;
     const back = report ? `/cont/campanii/${report.campaignId}` : "/cont/campanii";
 
+    // până sosesc datele, tot ecranul e schelet (și bara din stânga), ca totul să apară deodată
+    if (!report && !error) return <FullDashboardSkeleton variant="campaigns" />;
+
     return (
         <SponsorShell
+            hideHeader
+            fit
             title={d ? d.campaign.title : tr("Raport", "Report")}
-            subtitle={d ? `${report ? reportTitle(report) : ""} · ${d.creator.name} · ${PLATFORM_LABEL[d.platform]}` : tr("Se încarcă…", "Loading…")}
+            subtitle=""
             roleLabel={role === "BRAND" ? tr("Brand", "Brand") : tr("Influencer", "Influencer")}
-            actions={
-                report?.pdfUrl && report.status === "READY" ? (
-                    <a href={report.pdfUrl} className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-5 text-sm font-semibold text-midnight hover:opacity-90">
-                        {tr("Descarcă PDF", "Download PDF")}
-                    </a>
-                ) : null
+            toolbar={
+                <PageBar
+                    back={back}
+                    backLabel={tr("Înapoi la campanie", "Back to the campaign")}
+                    title={d ? d.campaign.title : tr("Raport", "Report")}
+                    subtitle={d ? `${report ? reportTitle(report) : ""} · ${d.creator.name} · ${PLATFORM_LABEL[d.platform]}` : tr("Se încarcă…", "Loading…")}
+                    actions={
+                        report?.pdfUrl && report.status === "READY" ? (
+                            <a href={report.pdfUrl} className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-5 text-sm font-semibold text-midnight hover:opacity-90">
+                                {tr("Descarcă PDF", "Download PDF")}
+                            </a>
+                        ) : null
+                    }
+                />
             }
         >
-            <Link to={back} className="self-start text-sm text-paper/60 hover:text-paper">
-                ← {tr("Înapoi la campanie", "Back to the campaign")}
-            </Link>
-
             {error && (
                 <Card>
                     <p role="alert" className="text-sm text-red-300">
@@ -145,7 +156,6 @@ export default function ReportPage() {
                     </p>
                 </Card>
             )}
-            {!report && !error && <div className="h-96 animate-pulse rounded-3xl border border-paper/10 bg-paper/[0.04]" />}
             {report && !d && (
                 <Card>
                     <p className="text-sm text-paper/70">
