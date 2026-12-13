@@ -2,11 +2,11 @@ import type { OrgType } from "@/features/auth/auth";
 
 // Secțiunile din bara din stânga (și din meniul de pe mobil), după tipul contului.
 // `to` lipsă = secțiune „în curând”.
-export type NavKey = "dashboard" | "campanii" | "live" | "festivaluri" | "setari" | "mesaje" | "cont";
+export type NavKey = "dashboard" | "campanii" | "live" | "festivaluri" | "mesaje" | "cont";
 
 export interface NavLabels {
     dashboard: string; campaigns: string; messages: string; account: string;
-    live: string; festivals: string; festivalSettings: string; admin: string;
+    live: string; festivals: string; admin: string;
 }
 
 export function navSections(type: OrgType, t: NavLabels): { key: NavKey; label: string; to?: string; end?: boolean }[] {
@@ -21,7 +21,6 @@ export function navSections(type: OrgType, t: NavLabels): { key: NavKey; label: 
                 { key: "dashboard", label: t.dashboard, to: "/", end: true },
                 { key: "campanii", label: t.campaigns, to: "/cont/campanii" },
                 { key: "live", label: t.live, to: "/cont/live" },
-                { key: "setari", label: t.festivalSettings, to: "/cont/festival" },
                 { key: "mesaje", label: t.messages },
                 { key: "cont", label: t.account },
             ];
