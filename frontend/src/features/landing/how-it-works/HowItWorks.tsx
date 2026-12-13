@@ -68,6 +68,23 @@ export default function HowItWorks() {
                 onEnter: () => tl.restart(),
                 onLeaveBack: () => tl.pause(0),
             });
+
+            // „Cum funcționează?” se oprește pe loc: ecranul rămâne fix cât parcurgi puțin scroll, ca să nu treci prin secțiune fără să o vezi.
+            // Dacă secțiunea încape într-un ecran, se oprește când ajunge sus; dacă e mai înaltă (ecrane scunde), se oprește când i se vede finalul.
+            // Pe telefon curge normal.
+            const mm = gsap.matchMedia();
+            mm.add("(min-width: 1024px)", () => {
+                const pin = ScrollTrigger.create({
+                    trigger: section,
+                    start: () => (section.offsetHeight > window.innerHeight + 2 ? "bottom bottom" : "top top"),
+                    end: "+=75%",
+                    pin: true,
+                    pinSpacing: true,
+                    invalidateOnRefresh: true,
+                });
+                return () => pin.kill();
+            });
+            return () => mm.revert();
         },
         { scope: ref },
     );

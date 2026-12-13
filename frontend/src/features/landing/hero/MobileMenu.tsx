@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
-import LanguageToggle from "@/shared/i18n/LanguageToggle";
 import { useI18n } from "@/shared/i18n/LanguageContext";
 
 export type NavItem = { label: string; href?: string; to?: string };
@@ -100,11 +99,6 @@ export default function MobileMenu({ items }: { items: NavItem[] }) {
                             );
                         })}
                     </ul>
-
-                    <div className="flex items-center justify-between gap-4 pt-6">
-                        <span className="text-xs font-medium uppercase tracking-widest text-paper/50">{t.langLabel}</span>
-                        <LanguageToggle />
-                    </div>
                 </div>,
                 document.body,
             )}

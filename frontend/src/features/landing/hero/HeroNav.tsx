@@ -6,7 +6,6 @@ import { HERO_SPEED, REVEAL_HIDDEN, REVEAL_SHOWN } from "@/shared/lib/motion";
 import ScribbleLink from "@/shared/components/ScribbleLink";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useI18n } from "@/shared/i18n/LanguageContext";
-import LanguageToggle from "@/shared/i18n/LanguageToggle";
 import MobileMenu from "./MobileMenu";
 
 gsap.registerPlugin(useGSAP);
@@ -76,10 +75,6 @@ export default function HeroNav() {
                         )}
                     </li>
                 ))}
-                {/* RO / EN, în dreapta de Login */}
-                <li data-nav-item>
-                    <LanguageToggle />
-                </li>
             </ul>
         </nav>
     );

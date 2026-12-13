@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { replayOnView } from "./replayOnView";
+import LanguageToggle from "@/shared/i18n/LanguageToggle";
 import { useI18n } from "@/shared/i18n/LanguageContext";
 import { HERO_SPEED, REVEAL_HIDDEN, REVEAL_SHOWN } from "@/shared/lib/motion";
 
@@ -40,6 +41,10 @@ export default function HeroCopy() {
 
     return (
         <div ref={ref} className="flex min-w-0 flex-col gap-4 sm:gap-6">
+            {/* limba, deasupra wordmark-ului */}
+            <div data-copy-title className="w-fit">
+                <LanguageToggle />
+            </div>
             <Link
                 data-copy-title
                 to="/"
