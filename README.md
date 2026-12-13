@@ -25,7 +25,11 @@ BrandScope leagă cele trei lucruri pe care industria festivalurilor nu le-a leg
 - [Onestitate, din construcție](#onestitate-din-construcție)
 - [Senzorul ESP32](#senzorul-esp32)
 - [Arhitectura](#arhitectura)
+- [Interfața web](#interfața-web)
 - [Rulează local](#rulează-local)
+- [Variabile de mediu](#variabile-de-mediu)
+- [Deploy](#deploy)
+- [Securitate](#securitate)
 - [Conturi demo și scenariul de prezentare](#conturi-demo-și-scenariul-de-prezentare)
 - [API, pe scurt](#api-pe-scurt)
 - [Ce e real și ce e simulat](#ce-e-real-și-ce-e-simulat)
@@ -185,7 +189,7 @@ telefoanele din jur ──BLE──► ESP32 la stand ──WiFi / hotspot, o da
 
 | Strat | Tehnologie |
 |---|---|
-| Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, React Router, GSAP, Lenis, Recharts |
+| Frontend | React 19, TypeScript (strict), Vite, Tailwind CSS 4, React Router 7, GSAP + ScrollTrigger (animații), Lenis (scroll lin), Recharts (grafice), Axios, socket.io-client |
 | Backend | Node.js 22, Express 5, TypeScript, Zod, Pino, Helmet, rate limiting stocat în MongoDB |
 | Bază de date | MongoDB (Mongoose), local în Docker sau MongoDB Atlas |
 | Cozi | BullMQ + Redis (analiza clipurilor, generarea rapoartelor) |
@@ -196,24 +200,88 @@ telefoanele din jur ──BLE──► ESP32 la stand ──WiFi / hotspot, o da
 | Hardware | ESP32 (BLE), plus simulator |
 | Autentificare | JWT în cookie httpOnly, bcrypt, confirmare email, resetare parolă, revocarea sesiunilor, reguli de parolă (opțional Have I Been Pwned) |
 | Email | SMTP local, Gmail API pe HTTPS în producție |
-| Teste | Vitest + Supertest pe MongoDB real: **142 de teste**, inclusiv o repetiție completă a demo-ului |
-| Găzduire | Frontend pe Vercel, backend în Docker pe Railway, MongoDB Atlas |
+| Teste | Vitest + Supertest pe MongoDB real: peste 140 de teste, inclusiv o repetiție completă a demo-ului (bază goală → seed → login → clip → aprobare → raport → live) |
+| Găzduire | Frontend pe Vercel · backend în Docker pe Render (`render.yaml`) · MongoDB Atlas · Redis pe Render |
 
 ```
 brandscope/
-├── frontend/              aplicația React (landing, autentificare, dashboard-uri, workspace-ul campaniei)
+├── frontend/                      aplicația web (React + Vite)
+│   ├── public/                    iconița, videourile din hero
+│   └── src/
+│       ├── app/                   rutele (App.tsx), pagina de după autentificare (AccountPage)
+│       ├── features/              câte un folder pe zonă de produs
+│       │   ├── landing/           intro, hero, „Ce face?”, „Cum funcționează?”, Contact
+│       │   ├── auth/              login, creare cont, parolă uitată, confirmare email
+│       │   ├── influencer/        dashboard, campanii, invitații
+│       │   ├── sponsor/           dashboard și campanii de brand, formularul-contract
+│       │   ├── festival/          dashboard și campanii de festival
+│       │   ├── campaigns/         spațiul campaniei, clipuri, contract, raport, colaborare
+│       │   └── dashboard/         grafic, calendar, tabel (comune)
+│       ├── shared/                componente, layout (bara din stânga, cadrul), i18n, lib
+│       └── styles/                tokenii de design (culori, fonturi), grăunțe, cursor
 ├── backend/
-│   ├── src/modules/       câte un folder pe domeniu: auth, admin, campaigns, submissions, reports,
-│   │                      search, simulation, live, festival, sensors, sales-data, tracking, ...
-│   ├── src/integrations/  Gemini, FFmpeg, PDF, email, TikTok, YouTube, stocare
-│   ├── src/jobs/          cozile și procesatoarele BullMQ
-│   ├── src/realtime/      Socket.IO
-│   ├── scripts/           seed, simulator de trafic, create-admin, create-festival
-│   └── tests/             teste unitare și de integrare
-├── esp32/                 codul senzorului
-├── docs/                  API, modelul de date, scenariul de demo, deploy
-└── docker-compose.yml     MongoDB și Redis pentru dezvoltare
+│   ├── src/modules/               câte un folder pe domeniu: auth, admin, campaigns, submissions, reports,
+│   │                              search, simulation, live, festival, sensors, sales-data, tracking, messages, ...
+│   ├── src/integrations/          Gemini, FFmpeg, PDF, email, TikTok, YouTube, stocare
+│   ├── src/jobs/                  cozile și procesatoarele BullMQ
+│   ├── src/realtime/              Socket.IO
+│   ├── scripts/                   seed, simulator de trafic, create-admin, create-festival
+│   └── tests/                     teste unitare și de integrare
+├── esp32/                         codul senzorului
+├── docs/                          API, modelul de date, scenariul de demo, deploy
+├── docker-compose.yml             MongoDB și Redis pentru dezvoltare
+├── render.yaml                    backend + Redis pe Render
+└── vercel.json                    frontend (și configurația de servicii) pe Vercel
 ```
+
+## Interfața web
+
+Aplicația e o singură pagină (SPA) în React, în română și engleză. Fiecare tip de cont își vede propriile ecrane, dar toate folosesc **aceeași structură**, ca să se simtă ca un singur produs.
+
+### Ce vede fiecare
+
+| Cont | Pagini |
+|---|---|
+| **Vizitator** | pagina de prezentare: intro animat, hero cu video, „Ce face?”, „Cum funcționează?”, Contact · login · creare cont (influencer sau brand, cu card care se rotește între cele două) · parolă uitată · confirmare email · resetare parolă |
+| **Influencer** | dashboard (câștiguri, campanii active, scor, cel mai bun clip, graficul notei, calendarul termenelor, tabelul campaniilor) · **Campanii** (invitații noi cu contractul de semnat, în lucru, încheiate, refuzate) · spațiul unei campanii (urcare clip, verificare AI, trimitere, „Am postat”, rapoarte) · raportul unei postări · raportul colaborării |
+| **Brand** | dashboard (buget investit, campanii active, scor mediu, influenceri) · **Campanii** (ofertele făcute, filtre pe stare, formularul scris ca un contract, publicare, anulare) · spațiul campaniei (review-ul clipurilor, aprobare, feedback cu AI, generare rapoarte) · raportul postării cu PDF · raportul colaborării cu recomandări |
+| **Festival** | dashboard (număr de branduri, influenceri, trafic, profit, graficul traficului, influencerii care au postat, tabelul brandurilor cu standuri, campanii, influenceri și platformele lor) · **Campanii** (filtru pe brand, cu influencerii și rezultatele fiecărei campanii) |
+
+### Cum e construită
+
+- **Cadrul comun.** Bara verticală din stânga (profil, tab-uri, data, limba, ieșirea) și un chenar lung sus pe paginile cu liste. Dashboard-ul și „Campanii” au aceeași înălțime, iar lista derulează **înăuntru**, fără ca bara să se miște.
+- **Schelet înainte de date.** Cât se încarcă, tot ecranul e schelet, cu aceleași dimensiuni ca pagina reală, iar apoi apare totul deodată (fără salturi).
+- **Date reale.** Fiecare ecran citește API-ul backend-ului (`/api/auth`, `/api/influencer`, `/api/sponsor`, `/api/festival`). Sesiunea e un cookie httpOnly; frontend-ul nu vede niciodată tokenul.
+- **Contractul** se citește și se completează ca un document (foaie de contract cu articole numerotate), identic pentru brand și influencer.
+
+### Ce e gata în interfață și ce urmează
+
+Backend-ul expune tot ce e descris mai sus (harta live, clasamentul standurilor, postările în timp real prin Socket.IO, rapoartele de stand). În interfață, festivalul vede deocamdată cifrele agregate, graficul de trafic și tabelele; **ecranul cu harta de căldură live** și paginile de stand pentru brand sunt următorul pas (dependențele `leaflet` și `socket.io-client` sunt deja în proiect pentru asta).
+
+### Design
+
+- **Tema:** negru profund cu o granulație fină, text alb-cald și un singur accent **lime** (`#74ff41`), folosit rar (cifra principală, butoane, ținte). Tokenii sunt în `frontend/src/styles` (Tailwind 4, `@theme`).
+- **Fonturi:** Chela One (logo), Syne (titluri), Montserrat (text), Exile (accent), Libre Baskerville (contractul).
+- **Detalii:** butoane de sticlă cu arc luminos pe margine care urmărește cursorul, link-uri care se subliniază cu o linie desenată aleatoriu, un cursor propriu (plus, care devine „×” pe elementele interactive), ilustrații în linii desenate în SVG pentru cardurile din landing și din creare cont.
+
+### Animații
+
+- **GSAP + ScrollTrigger** pentru scenele de la scroll: „Ce face?” (card 3D care se întoarce pe trei fețe), „Cum funcționează?” (se oprește pe loc cât parcurgi puțin scroll), Contact (evantai de cărți numerotate).
+- **Lenis** pentru scroll lin pe toată pagina.
+- **Intro:** ecran negru cu un contor de la 78 la 100, apoi videoul apare în fade up și abia după aceea pornește animația din hero. Rulează o singură dată pe încărcare.
+- Respectă `prefers-reduced-motion`: cu setarea activă, animațiile mari se opresc.
+
+### Limbi (română și engleză)
+
+- Comutatorul **RO / EN** e în hero (stânga jos, deasupra wordmark-ului) și în bara din stânga a dashboard-urilor; alegerea se păstrează în browser.
+- Textele stau în dicționare tipate (`ro.ts` / `en.ts`, TypeScript verifică să aibă aceeași formă), iar paginile mari de campanii folosesc `tr("română", "english")`, lângă locul în care apare textul.
+- Datele, orele și sumele se formatează după limbă (ex. „6.500 RON” și „RON 6,500”).
+- Rămân în limba lor originală textele care vin din baza de date sau din AI: numele campaniilor, cerințele din brief, concluziile scrise de Gemini și mesajele de validare ale serverului.
+
+### Responsive
+
+- Sub 1024 px meniul din hero devine **hamburger**, iar dashboard-urile își pierd bara laterală (limba și ieșirea trec într-o bară mică de sus).
+- Pe telefon scenele fixate la scroll curg normal, iar formularele și cardurile se așază unul sub altul.
 
 ## Rulează local
 
@@ -247,6 +315,40 @@ npm run dev
 | `backend` | `npm run create-admin -- --email tu@email.ro` | primul admin BrandScope (singura cale) |
 | `backend` | `npm run create-festival -- --email x@y.ro --name "Festival"` | festival nou din terminal |
 | `frontend` | `npm run build` · `npm run lint` | build · lint |
+
+## Variabile de mediu
+
+Toate sunt în `backend/.env.example`. Minimul ca totul să meargă local: `JWT_SECRET` și `TOKEN_ENCRYPTION_KEY` (comanda de generare e în fișier). Restul sunt opționale.
+
+| Variabilă | Rol | Implicit |
+|---|---|---|
+| `DATA_MODE` | `mock` = cifre simulate, fără chei externe · `live` = API-urile reale | `mock` |
+| `MONGO_URI` | baza de date | `mongodb://localhost:27017/brandscope` |
+| `REDIS_URL` | cozile (analiză video, rapoarte) | `redis://127.0.0.1:6379` |
+| `JWT_SECRET`, `TOKEN_ENCRYPTION_KEY` | semnarea sesiunilor și criptarea tokenurilor | obligatorii |
+| `CLIENT_URL` | adresa frontend-ului (CORS și linkurile din emailuri) | `http://localhost:5173` |
+| `GEMINI_API_KEY` | pornește analiza video și textele AI (modelele: `GEMINI_MODEL`, `GEMINI_TEXT_MODEL`) | gol = doar șabloane locale |
+| `SMTP_*` / `GMAIL_*` | trimiterea emailurilor | gol = linkurile apar în consolă |
+| `PLAYWRIGHT_CHROMIUM_PATH` | Chromium pentru PDF-uri | căutat automat |
+| `TIKTOK_*`, `YOUTUBE_API_KEY` | datele reale de pe platforme | gol |
+| `PASSWORD_BREACH_CHECK` | verifică parolele noi în Have I Been Pwned | `false` |
+
+Frontend-ul nu are variabile: dezvoltarea trimite `/api` la `localhost:4000` prin proxy-ul Vite, iar în producție `/api` și `/r` ajung la backend prin regulile de rewrite din `vercel.json`, îndreptate spre adresa backend-ului de pe Render (vezi [`docs/deploy-render.md`](docs/deploy-render.md)).
+
+## Deploy
+
+- **Frontend:** Vercel, din folderul `frontend` (`npm run build`, fallback pe `index.html` pentru rute).
+- **Backend:** rulează permanent, fiindcă are joburi în fundal (analiza AI, rapoartele la 24 h și 7 zile), PDF-uri și socket.io. Pe **Render**, cu `render.yaml` (Docker + Redis) și discul pentru clipuri și PDF-uri; pașii sunt în [`docs/deploy-render.md`](docs/deploy-render.md).
+- **Baza de date:** MongoDB Atlas. **Cozi:** Redis (cozile se refac din MongoDB dacă Redis repornește).
+
+## Securitate
+
+- **Sesiuni:** JWT într-un cookie `httpOnly`, cu revocare (ieșire de pe toate dispozitivele, expirare la schimbarea parolei).
+- **Parole:** bcrypt, reguli de complexitate, confirmare de email, resetare cu token de o singură folosire, blocare după încercări greșite; opțional verificare în Have I Been Pwned (se trimit doar 5 caractere din SHA-1).
+- **API:** validare cu Zod la fiecare cerere, `helmet`, CORS restrâns la `CLIENT_URL`, limite de cereri (stocate în MongoDB, deci valabile pe mai multe instanțe).
+- **Acces:** fiecare rută verifică tipul contului și apartenența (un brand nu vede campaniile altui brand: răspuns 404, nu 403). Festivalurile se creează doar de echipa BrandScope.
+- **Fișiere:** clipurile și PDF-urile stau într-o stocare privată, servite doar după autentificare și verificare de acces.
+- **Senzori:** cheie pe stand, trafic doar ca numere pe minut, orice câmp în plus e refuzat.
 
 ## Conturi demo și scenariul de prezentare
 
