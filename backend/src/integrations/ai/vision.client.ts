@@ -70,15 +70,32 @@ export function isTransientGeminiError(error: unknown): boolean {
   return status === 429 || status === 500 || status === 503 || /RESOURCE_EXHAUSTED|UNAVAILABLE|overloaded/i.test(String((error as Error)?.message ?? ""));
 }
 
-/** Mesajul pentru utilizator, după cauza erorii Gemini. */
+/** Motivul scurt primit de la Google (fără date sensibile: Google nu pune cheia în mesaj). */
+function googleReason(error: unknown): string {
+  const raw = String((error as Error)?.message ?? "");
+  let reason = raw;
+  try {
+    const parsed = JSON.parse(raw.slice(raw.indexOf("{"))) as { error?: { message?: string; status?: string } };
+    reason = [parsed.error?.status, parsed.error?.message].filter(Boolean).join(": ") || raw;
+  } catch { /* mesaj simplu, nu JSON */ }
+  reason = reason.replace(/AIza[0-9A-Za-z_-]{20,}/g, "[cheie]").replace(/\s+/g, " ").trim();
+  return reason.length > 160 ? `${reason.slice(0, 157)}…` : reason;
+}
+
+/** Mesajul pentru utilizator, după cauza erorii Gemini, cu motivul exact de la Google între paranteze. */
 export function geminiFailureMessage(error: unknown): string {
   const status = geminiErrorStatus(error);
   const text = String((error as Error)?.message ?? "");
+  const why = googleReason(error);
+  const tail = why ? ` (Google: ${status ? `${status} ` : ""}${why})` : "";
   if (status === 429 || /RESOURCE_EXHAUSTED|quota/i.test(text)) {
-    return "Limita gratuită a AI-ului (Gemini) a fost atinsă pentru moment. Urcă din nou același clip peste câteva minute.";
+    return `Limita gratuită a AI-ului (Gemini) a fost atinsă pentru moment. Urcă din nou același clip peste câteva minute.${tail}`;
   }
-  if (status === 404 || /not found|is not supported/i.test(text)) return "Modelul AI setat pe server (GEMINI_MODEL) nu există. Verifică setarea.";
-  if (status === 401 || status === 403 || /API key/i.test(text)) return "Cheia AI (GEMINI_API_KEY) de pe server nu e validă.";
-  if (status === 500 || status === 503 || /UNAVAILABLE|overloaded/i.test(text)) return "Serverele AI sunt ocupate acum. Urcă din nou același clip peste un minut.";
-  return "Gemini nu a returnat o analiză validă. Urcă din nou același clip ca să reîncerci.";
+  if (status === 404 || /not found|is not supported/i.test(text)) return `Modelul AI setat pe server (GEMINI_MODEL) nu există.${tail}`;
+  if (/API_KEY_INVALID|API key not valid|API key expired/i.test(text) || status === 401) {
+    return `Google nu acceptă cheia AI (GEMINI_API_KEY) de pe server.${tail}`;
+  }
+  if (status === 403) return `Google a refuzat accesul la AI de pe acest server.${tail}`;
+  if (status === 500 || status === 503 || /UNAVAILABLE|overloaded/i.test(text)) return `Serverele AI sunt ocupate acum. Urcă din nou același clip peste un minut.${tail}`;
+  return `Gemini nu a returnat o analiză validă. Urcă din nou același clip ca să reîncerci.${tail}`;
 }

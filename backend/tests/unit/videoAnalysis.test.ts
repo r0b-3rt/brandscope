@@ -118,6 +118,10 @@ describe("erorile Gemini, pe înțelesul utilizatorului", async () => {
     expect(geminiFailureMessage({ status: 429, message: "RESOURCE_EXHAUSTED" })).toMatch(/Limita gratuită/);
     expect(geminiFailureMessage({ status: 404, message: "models/gemini-x is not found" })).toMatch(/GEMINI_MODEL/);
     expect(geminiFailureMessage(new Error("API key not valid. Please pass a valid API key."))).toMatch(/GEMINI_API_KEY/);
+    // motivul de la Google apare, fără cheie
+    const denied = geminiFailureMessage({ status: 403, message: '{"error":{"code":403,"message":"Requests from this IP AIzaSyD-abcdefghijklmnopqrstuvwxyz12 are blocked.","status":"PERMISSION_DENIED"}}' });
+    expect(denied).toMatch(/refuzat accesul.*PERMISSION_DENIED: Requests from this IP \[cheie\] are blocked/);
+    expect(denied).not.toContain("AIza");
     expect(geminiFailureMessage({ status: 503, message: "The model is overloaded" })).toMatch(/ocupate/);
     expect(geminiFailureMessage(new Error("JSON invalid"))).toMatch(/nu a returnat/);
     expect(isTransientGeminiError({ status: 429 })).toBe(true);

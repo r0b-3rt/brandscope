@@ -22,6 +22,13 @@ describe("parseEnv", () => {
     expect(env.TIKTOK_REDIRECT_URI).toBeUndefined();
   });
 
+  it("curăță cheile lipite cu ghilimele sau spații (altfel Google le refuză)", () => {
+    const env = parseEnv({ ...valid, GEMINI_API_KEY: ' "AIza-cheie-test"\n', GEMINI_MODEL: " gemini-3.8-flash " });
+    expect(env.GEMINI_API_KEY).toBe("AIza-cheie-test");
+    expect(env.GEMINI_MODEL).toBe("gemini-3.8-flash");
+    expect(parseEnv({ ...valid, GEMINI_API_KEY: '""' }).GEMINI_API_KEY).toBeUndefined();
+  });
+
   it("respinge secretele lipsă sau scurte, cu mesaj în română", () => {
     expect(() => parseEnv({ ...valid, JWT_SECRET: "scurt" })).toThrow(EnvError);
     try {

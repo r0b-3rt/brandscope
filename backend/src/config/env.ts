@@ -3,6 +3,14 @@ import { z } from "zod";
 
 const emptyToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
 const optionalString = z.preprocess(emptyToUndefined, z.string().optional());
+/**
+ * Chei și nume copiate în panoul găzduirii: fără spații sau rânduri noi la capete și fără ghilimele
+ * puse din greșeală în jurul valorii (`"AIza..."`), care altfel fac cheia „invalidă”.
+ */
+const pastedString = z.preprocess(
+  (v) => typeof v === "string" ? emptyToUndefined(v.trim().replace(/^(["'])(.*)\1$/s, "$2").trim()) : v,
+  z.string().optional(),
+);
 
 const hex32Bytes = z
   .string()
@@ -49,10 +57,10 @@ export const envSchema = z.object({
   PDF_PRINT_URL: optionalString,
   /** Chromium folosit pentru PDF. Gol = căutat automat (Playwright, apoi sistem). */
   PLAYWRIGHT_CHROMIUM_PATH: optionalString,
-  GEMINI_API_KEY: optionalString,
-  GEMINI_MODEL: optionalString,
+  GEMINI_API_KEY: pastedString,
+  GEMINI_MODEL: pastedString,
   /** Model pentru texte (ciorne, narațiuni). Gol = același cu GEMINI_MODEL. */
-  GEMINI_TEXT_MODEL: optionalString,
+  GEMINI_TEXT_MODEL: pastedString,
 
   TIKTOK_CLIENT_KEY: optionalString,
   TIKTOK_CLIENT_SECRET: optionalString,
