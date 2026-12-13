@@ -3,7 +3,8 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { env } from "../../config/env.js";
 import { logger } from "../../config/logger.js";
 import { geminiConfig } from "../../integrations/ai/gemini.config.js";
-import { analyzeWithGemini } from "../../integrations/ai/vision.client.js";
+import { setTimeout as wait } from "node:timers/promises";
+import { analyzeWithGemini, geminiErrorStatus, geminiFailureMessage, isTransientGeminiError } from "../../integrations/ai/vision.client.js";
 import { storagePath, videoHash } from "../../integrations/storage/storage.js";
 import { validateVideoAnalysis } from "./ai.schema.js";
 import type { VideoAnalysis, VideoBrief } from "./ai.types.js";
@@ -67,15 +68,21 @@ export async function analyzePreparedVideo(
 
   let result: VideoAnalysis;
   try {
-    result = await analyzeWithGemini(gemini, file, durationSec, requirements);
+    // O eroare trecătoare (limită, server ocupat) la orice pas, inclusiv la urcarea fișierului: încă o încercare după o pauză.
+    result = await analyzeWithGemini(gemini, file, durationSec, requirements).catch(async (error: unknown) => {
+      if (!isTransientGeminiError(error)) throw error;
+      logger.info({ status: geminiErrorStatus(error) }, "Gemini ocupat; reîncerc analiza.");
+      await wait(env.NODE_ENV === "test" ? 0 : 20_000);
+      return analyzeWithGemini(gemini, file, durationSec, requirements);
+    });
   } catch (error) {
-    logger.warn({ errorType: (error as Error).name, error: (error as Error).message?.slice(0, 300) }, "Analiza Gemini a eșuat.");
+    logger.warn({ errorType: (error as Error).name, status: geminiErrorStatus(error), error: (error as Error).message?.slice(0, 500) }, "Analiza Gemini a eșuat.");
     // Plasa de siguranță: ultimul rezultat Gemini bun pentru același clip și brief, apoi exemplul din modul demo.
     const saved = await readAnalysis("saved", hash, requirements, durationSec);
     if (saved) return { source: "SAVED", model: null, result: saved };
     const mock = env.DATA_MODE === "mock" ? await readAnalysis("mock", hash, requirements, durationSec) : null;
     if (mock) return { source: "MOCK", model: null, result: mock };
-    return { source: "TEMPLATE", model: null, result: null, error: "Gemini nu a returnat o analiză validă. Încearcă din nou." };
+    return { source: "TEMPLATE", model: null, result: null, error: geminiFailureMessage(error) };
   }
   const { model } = gemini;
 

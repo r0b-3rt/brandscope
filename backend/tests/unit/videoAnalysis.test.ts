@@ -111,3 +111,16 @@ describe("clientul Gemini", () => {
   });
 
 });
+
+describe("erorile Gemini, pe înțelesul utilizatorului", async () => {
+  const { geminiFailureMessage, isTransientGeminiError } = await import("../../src/integrations/ai/vision.client.js");
+  it("limită, model greșit, cheie greșită, server ocupat", () => {
+    expect(geminiFailureMessage({ status: 429, message: "RESOURCE_EXHAUSTED" })).toMatch(/Limita gratuită/);
+    expect(geminiFailureMessage({ status: 404, message: "models/gemini-x is not found" })).toMatch(/GEMINI_MODEL/);
+    expect(geminiFailureMessage(new Error("API key not valid. Please pass a valid API key."))).toMatch(/GEMINI_API_KEY/);
+    expect(geminiFailureMessage({ status: 503, message: "The model is overloaded" })).toMatch(/ocupate/);
+    expect(geminiFailureMessage(new Error("JSON invalid"))).toMatch(/nu a returnat/);
+    expect(isTransientGeminiError({ status: 429 })).toBe(true);
+    expect(isTransientGeminiError({ status: 404 })).toBe(false);
+  });
+});

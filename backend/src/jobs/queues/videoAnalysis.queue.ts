@@ -4,6 +4,7 @@ import { Redis } from "ioredis";
 import mongoose from "mongoose";
 import { env } from "../../config/env.js";
 import { logger } from "../../config/logger.js";
+import { hasVideoFile } from "../processors/videoAnalysis.processor.js";
 import { SubmissionModel } from "../../modules/submissions/submissions.model.js";
 
 export const VIDEO_QUEUE = "video-analysis";
@@ -37,8 +38,11 @@ export function startVideoQueue() {
   // Starea din MongoDB păstrează uploadurile eligibile dacă Redis sau serverul se repornește.
   async function reconcile() {
     if (producer.status !== "ready" || mongoose.connection.readyState !== 1) return;
-    const pending = await SubmissionModel.find({ status: { $in: ["UPLOADED", "ANALYZING"] } })
-      .sort({ createdAt: 1, _id: 1 }).limit(50).select("_id").lean();
+    const found = await SubmissionModel.find({ status: { $in: ["UPLOADED", "ANALYZING"] } })
+      .sort({ createdAt: 1, _id: 1 }).limit(50).select("_id video.path").lean();
+    // Doar clipurile al căror fișier e pe acest server (vezi hasVideoFile).
+    const pending = [];
+    for (const submission of found) if (await hasVideoFile(submission.video.path)) pending.push(submission);
 
     if (pending.length) {
       await queue.addBulk(pending.map(({ _id }) => ({

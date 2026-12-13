@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, rm } from "node:fs/promises";
+import { mkdir, rm, stat } from "node:fs/promises";
 import { logger } from "../../config/logger.js";
 import { extractVideoFrame, prepareVideo, probeVideo } from "../../integrations/ffmpeg/video.js";
 import { storagePath } from "../../integrations/storage/storage.js";
@@ -8,7 +8,24 @@ import type { VideoAnalysis } from "../../modules/ai/ai.types.js";
 import { CampaignModel } from "../../modules/campaigns/campaigns.model.js";
 import { SubmissionModel } from "../../modules/submissions/submissions.model.js";
 
+/**
+ * Fișierul clipului e pe discul serverului care a primit upload-ul. Dacă mai multe servere folosesc aceeași
+ * bază (ex. serverul local de dezvoltare și cel din producție, pe același MongoDB Atlas), doar cel care are
+ * fișierul îl analizează; celelalte nu îl ating (altfel l-ar marca greșit „nu a putut fi procesat”).
+ */
+export async function hasVideoFile(path: string): Promise<boolean> {
+  return (await stat(storagePath(path)).catch(() => null))?.isFile() ?? false;
+}
+
 export async function processVideoAnalysis(submissionId: string): Promise<void> {
+  const pending = await SubmissionModel.findOne({ _id: submissionId, status: { $in: ["UPLOADED", "ANALYZING"] } })
+    .select("video.path").lean();
+  if (!pending) return;
+  if (!await hasVideoFile(pending.video.path)) {
+    logger.info({ submissionId }, "Clipul nu e pe discul acestui server; îl lasă serverului care l-a primit.");
+    return;
+  }
+
   const attempt = randomUUID();
   const submission = await SubmissionModel.findOneAndUpdate(
     { _id: submissionId, status: { $in: ["UPLOADED", "ANALYZING"] } },
@@ -37,10 +54,14 @@ export async function processVideoAnalysis(submissionId: string): Promise<void> 
       result = await analyzePreparedVideo(storagePath(previewPath), submission.video.hash, durationSec, campaign.requirements);
       if (result.result) framePaths = await extractEvidence(result.result, durationSec, directory, previewPath);
     } catch (error) {
-      logger.warn({ submissionId, errorType: (error as Error).name }, "Procesarea clipului a eșuat.");
+      // În log ajunge și motivul (ex. eroarea FFmpeg), ca un eșec să poată fi înțeles.
+      logger.warn({ submissionId, prepared, errorType: (error as Error).name, error: String((error as Error).message ?? "").slice(0, 500) },
+        "Procesarea clipului a eșuat.");
       result = {
         source: "TEMPLATE", model: null, result: null,
-        error: "Clipul nu a putut fi procesat. Verifică fișierul și încearcă din nou.",
+        error: prepared
+          ? "Analiza clipului nu a reușit. Încearcă din nou peste un minut."
+          : "Clipul nu a putut fi pregătit pentru analiză. Încearcă un MP4 sau MOV obișnuit (de exemplu exportat din aplicația telefonului).",
       };
     }
 

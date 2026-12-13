@@ -43,6 +43,8 @@ export async function analyzeWithGemini(
         return validateVideoAnalysis(JSON.parse(response.text ?? ""), requirements.map(({ id }) => id), durationSec);
       } catch (error) {
         if (attempt === 1) throw error;
+        // limită depășită sau server ocupat: mai așteptăm puțin înainte de a doua încercare
+        if (isTransientGeminiError(error)) await delay(8000);
       }
     }
     throw new Error("Analiza Gemini nu este disponibilă.");
@@ -53,4 +55,30 @@ export async function analyzeWithGemini(
       });
     }
   }
+}
+
+/** Status HTTP al unei erori Gemini (SDK-ul pune `status`; altfel îl căutăm în mesaj). */
+export function geminiErrorStatus(error: unknown): number | null {
+  const status = (error as { status?: unknown })?.status;
+  if (typeof status === "number") return status;
+  const match = /\b(400|401|403|404|429|500|503)\b/.exec(String((error as Error)?.message ?? ""));
+  return match ? Number(match[1]) : null;
+}
+
+export function isTransientGeminiError(error: unknown): boolean {
+  const status = geminiErrorStatus(error);
+  return status === 429 || status === 500 || status === 503 || /RESOURCE_EXHAUSTED|UNAVAILABLE|overloaded/i.test(String((error as Error)?.message ?? ""));
+}
+
+/** Mesajul pentru utilizator, după cauza erorii Gemini. */
+export function geminiFailureMessage(error: unknown): string {
+  const status = geminiErrorStatus(error);
+  const text = String((error as Error)?.message ?? "");
+  if (status === 429 || /RESOURCE_EXHAUSTED|quota/i.test(text)) {
+    return "Limita gratuită a AI-ului (Gemini) a fost atinsă pentru moment. Urcă din nou același clip peste câteva minute.";
+  }
+  if (status === 404 || /not found|is not supported/i.test(text)) return "Modelul AI setat pe server (GEMINI_MODEL) nu există. Verifică setarea.";
+  if (status === 401 || status === 403 || /API key/i.test(text)) return "Cheia AI (GEMINI_API_KEY) de pe server nu e validă.";
+  if (status === 500 || status === 503 || /UNAVAILABLE|overloaded/i.test(text)) return "Serverele AI sunt ocupate acum. Urcă din nou același clip peste un minut.";
+  return "Gemini nu a returnat o analiză validă. Urcă din nou același clip ca să reîncerci.";
 }
