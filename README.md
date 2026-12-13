@@ -53,7 +53,7 @@ Brandurile plătesc pe un stand și pe câțiva influenceri, iar la reînnoire c
 |---|---|
 | **Brand** | Dashboard (buget, campanii active, scor mediu, influenceri) · campanii scrise ca un contract, cu publicare și anulare · review de clipuri asistat de AI · raport pe fiecare postare, cu PDF · raportul colaborării, cu verdict și recomandări · la festival: standul, locul în clasament, costul pe vizitator, ROI și ce a adus fiecare ambasador |
 | **Influencer** | Invitații cu contractul la vedere · verificare AI înainte de trimitere · dashboard cu câștiguri, nota, cel mai bun clip, termene și campanii · linkul scurt personal · rapoartele clipurilor sale · la festival: câștigul, traficul adus și locul între ambasadori |
-| **Festival** | Dashboard cu branduri, influenceri, profit, graficul traficului de la standuri și efectul postărilor · campaniile din festival, filtrate pe brand · standuri cu poziție, taxă, calibrare și cheie ESP32 · echipa festivalului |
+| **Festival** | Dashboard cu branduri, influenceri, profit, graficul traficului de la standuri și efectul postărilor · campaniile din festival, filtrate pe brand |
 | **Admin BrandScope** | Creează festivaluri și retrimite linkul de activare |
 
 Conturile de festival le creează doar echipa BrandScope. Influencerii și brandurile își fac singuri cont.
