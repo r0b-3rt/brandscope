@@ -40,12 +40,6 @@ const ICONS = {
             <path d="M12 4v-1M9.5 20l2.5-6 2.5 6" />
         </svg>
     ),
-    setari: (
-        <svg {...svg}>
-            <circle cx="12" cy="12" r="3" />
-            <path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1" />
-        </svg>
-    ),
     mesaje: (
         <svg {...svg}>
             <path d="M4 5h16v11H9.5L4 20.5V5z" />

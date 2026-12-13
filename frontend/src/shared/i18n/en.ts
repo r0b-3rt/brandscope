@@ -209,7 +209,6 @@ export const en: Dict = {
         account: "Account",
         live: "Live",
         festivals: "Festivals",
-        festivalSettings: "Booths and team",
         admin: "Festivals (admin)",
         soon: "soon",
         signOut: "Sign out",

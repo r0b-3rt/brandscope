@@ -7,7 +7,7 @@ gsap.registerPlugin(useGSAP);
 
 const LINES = 44;
 
-// Ecranul de deschidere: negru complet, linii verticale care se umplu și un contor care urcă de la 78 la 100.
+// Ecranul de deschidere: negru complet, linii verticale care se umplu și un contor care urcă de la 78 la 101.
 // La 100 numerele dispar, ecranul se retrage și videoul din hero apare în fade up (vezi Hero.tsx).
 export default function Intro() {
     const root = useRef<HTMLDivElement>(null);
@@ -41,8 +41,8 @@ export default function Intro() {
 
             tl.from("[data-line]", { opacity: 0, duration: 0.3, stagger: { each: 0.008, from: "center" }, ease: "power1.out" }, 0)
                 .from("[data-meta]", { autoAlpha: 0, y: 14, duration: 0.4, ease: "power3.out" }, 0.1)
-                // contorul și liniile urcă împreună: 78 → 100
-                .to(counter, { v: 100, duration: 1.5, ease: "power2.inOut", onUpdate: show }, 0.2)
+                // contorul și liniile urcă împreună: 78 → 101
+                .to(counter, { v: 101, duration: 1.5, ease: "power2.inOut", onUpdate: show }, 0.2)
                 .to(fills, { scaleY: 1, opacity: 1, duration: 1.3, ease: "power2.out", stagger: { each: 0.02, from: "center" } }, 0.2)
                 .to("[data-bar]", { scaleX: 1, duration: 1.5, ease: "power2.inOut" }, 0.2)
                 // un mic răgaz la 100, apoi numerele dispar

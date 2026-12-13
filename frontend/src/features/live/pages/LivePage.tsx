@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
 import Card, { CardLabel } from "@/shared/components/Card";
+import FilterBar from "@/shared/components/FilterBar";
 import FullDashboardSkeleton from "@/shared/layout/DashboardSkeleton";
 import SponsorShell from "@/shared/layout/SponsorShell";
 import { useAuth } from "@/features/auth/AuthContext";
@@ -19,6 +20,7 @@ const REFRESH_MS = 15_000;
 export default function LivePage() {
     useI18n();
     const { id } = useParams();
+    const navigate = useNavigate();
     const { user } = useAuth();
     const [festivals, setFestivals] = useState<LiveFestival[] | null>(null);
     const [overview, setOverview] = useState<LiveOverview | null>(null);
@@ -56,25 +58,31 @@ export default function LivePage() {
 
     // fără festival ales: primul (cele în desfășurare sunt primele)
     if (!id && festivals?.length) return <Navigate to={`/cont/live/${festivals[0]!.id}`} replace />;
-    if (!festivals && !error) return <FullDashboardSkeleton />;
+    // până sosesc datele, tot ecranul e schelet (și bara din stânga), ca totul să apară deodată
+    if ((!festivals && !error) || (id && !overview && !error)) return <FullDashboardSkeleton variant="campaigns" />;
 
     return (
-        <SponsorShell title="Live" subtitle={overview?.festival.name ?? tr("Festivalurile tale", "Your festivals")} roleLabel={role}>
-            {festivals && festivals.length > 1 && (
-                <div className="flex flex-wrap gap-2">
-                    {festivals.map(f => (
-                        <Link
-                            key={f.id}
-                            to={`/cont/live/${f.id}`}
-                            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium ${f.id === id ? "bg-paper text-midnight" : "border border-paper/20 text-paper/70 hover:border-accent"}`}
-                        >
-                            {f.status === "LIVE" && <span className="size-2 rounded-full bg-red-400" />}
-                            {f.name}
-                        </Link>
-                    ))}
-                </div>
-            )}
-
+        <SponsorShell
+            hideHeader
+            fit
+            title="Live"
+            subtitle={overview?.festival.name ?? tr("Festivalurile tale", "Your festivals")}
+            roleLabel={role}
+            toolbar={
+                festivals && festivals.length > 1 ? (
+                    // mai multe festivaluri: un tab pentru fiecare, cu semnul „în desfășurare”
+                    <FilterBar items={festivals.map(f => ({ key: f.id, label: f.status === "LIVE" ? `● ${f.name}` : f.name, count: 0 }))} active={id ?? null} onChange={k => k && navigate(`/cont/live/${k}`)} hideCount />
+                ) : (
+                    <div className="flex min-h-[66px] items-center justify-between gap-4 rounded-3xl border border-paper/15 px-5 py-2">
+                        <div className="flex min-w-0 items-center gap-3">
+                            {overview && <StatusChip status={overview.festival.status} />}
+                            <h1 className="truncate font-heading text-lg font-extrabold tracking-tight">{overview?.festival.name ?? "Live"}</h1>
+                        </div>
+                        {updatedAt && <p className="shrink-0 text-xs text-paper/50">{tr("Actualizat la", "Updated at")} {hhmm(updatedAt.toISOString())}</p>}
+                    </div>
+                )
+            }
+        >
             {error && (
                 <Card>
                     <p role="alert" className="text-sm text-red-300">{error}</p>
@@ -92,18 +100,8 @@ export default function LivePage() {
                 </Card>
             )}
 
-            {id && !overview && !error && <div className="h-96 animate-pulse rounded-3xl border border-paper/10 bg-paper/[0.04]" />}
-
             {overview && (
-                <div className="fade-in flex flex-col gap-5">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex items-center gap-3">
-                            <StatusChip status={overview.festival.status} />
-                            <h2 className="font-heading text-2xl font-extrabold tracking-tight">{overview.festival.name}</h2>
-                        </div>
-                        {updatedAt && <p className="text-xs text-paper/50">{tr("Actualizat la", "Updated at")} {hhmm(updatedAt.toISOString())} · {tr("se reîmprospătează singur", "refreshes automatically")}</p>}
-                    </div>
-
+                <div className="flex flex-col gap-5">
                     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                         <Metric dark label={tr("Oameni la standuri acum", "People at the booths now")} value={formatNumber(overview.now.last15min)} hint={tr(`ultimele ${overview.heatmap.windowMinutes} minute`, `last ${overview.heatmap.windowMinutes} minutes`)} />
                         <Metric label={tr("În ultima oră", "In the last hour")} value={formatNumber(overview.now.lastHour)} />

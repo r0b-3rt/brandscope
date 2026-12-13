@@ -55,7 +55,6 @@ export default function App() {
         <Route path="/cont/live/:id" element={<AccountPage section="live" />} />
         <Route path="/cont/festivaluri" element={<AccountPage section="festivals" />} />
         <Route path="/cont/festivaluri/:id" element={<AccountPage section="festivals" />} />
-        <Route path="/cont/festival" element={<AccountPage section="festivalSettings" />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </AuthProvider>

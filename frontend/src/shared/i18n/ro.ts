@@ -208,7 +208,6 @@ export const ro = {
         account: "Cont",
         live: "Live",
         festivals: "Festivaluri",
-        festivalSettings: "Standuri și echipă",
         admin: "Festivaluri (admin)",
         soon: "curând",
         signOut: "Deconectează-te",

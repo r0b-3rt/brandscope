@@ -18,7 +18,8 @@
     "create-admin": "tsx scripts/create-admin.ts",
     "seed": "tsx scripts/seed.ts",
     "simulate": "tsx scripts/simulate-traffic.ts",
-    "demo:videos": "tsx scripts/prepare-demo-videos.ts"
+    "demo:videos": "tsx scripts/prepare-demo-videos.ts",
+    "emails:preview": "tsx scripts/preview-emails.ts"
   },
   "dependencies": {
     "@google/genai": "^3.9.0",

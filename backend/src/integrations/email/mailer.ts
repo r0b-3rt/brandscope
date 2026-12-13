@@ -24,9 +24,21 @@ function getTransporter(): Transporter {
 const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-async function renderTemplate(name: string, vars: Record<string, string>): Promise<string> {
-  const html = await readFile(new URL(`${name}.html`, TEMPLATES_DIR), "utf8");
-  return html.replace(/\{\{(\w+)\}\}/g, (_, key: string) => escapeHtml(vars[key] ?? ""));
+const fill = (html: string, vars: Record<string, string>) =>
+  html.replace(/\{\{(\w+)\}\}/g, (_, key: string) => escapeHtml(vars[key] ?? ""));
+
+/**
+ * Fiecare email are un șablon propriu (`templates/emails/<nume>.html`, doar conținutul) pus în cadrul comun `_layout.html`
+ * (antet cu sigla, card, subsol), în paleta site-ului: negru, alb cald și accent lime.
+ * Variabilele `{{nume}}` sunt escapate; în layout, `{{{body}}}` primește conținutul șablonului, deja completat.
+ */
+export async function renderEmailHtml(template: string, vars: Record<string, string>, meta: { title: string; preheader: string }): Promise<string> {
+  const [layout, partial] = await Promise.all([
+    readFile(new URL("_layout.html", TEMPLATES_DIR), "utf8"),
+    readFile(new URL(`${template}.html`, TEMPLATES_DIR), "utf8"),
+  ]);
+  const body = fill(partial, vars);
+  return fill(layout.replace("{{{body}}}", () => body), { ...meta, siteUrl: env.CLIENT_URL.replace(/\/$/, "") });
 }
 
 interface Mail {
@@ -35,17 +47,19 @@ interface Mail {
   template: string;
   vars: Record<string, string>;
   text: string;
+  /** Rândul de previzualizare din lista de emailuri (după subiect). */
+  preheader: string;
   /** Linkul din email, afișat în consolă doar în dezvoltare, când nu e SMTP. */
   devLink?: string;
 }
 
-async function send({ to, subject, template, vars, text, devLink }: Mail): Promise<void> {
+async function send({ to, subject, template, vars, text, preheader, devLink }: Mail): Promise<void> {
   if (!gmailApiConfigured() && !env.SMTP_HOST) {
     // În producție env.ts cere SMTP, deci aici ajungem doar în dezvoltare.
     if (!isProduction) logger.warn({ to, subject, link: devLink }, "SMTP neconfigurat: emailul nu a plecat");
     return;
   }
-  const html = await renderTemplate(template, vars);
+  const html = await renderEmailHtml(template, vars, { title: subject, preheader });
   const message = { from: env.MAIL_FROM, to, subject, html, text };
   if (gmailApiConfigured()) await sendWithGmailApi(message);
   else await getTransporter().sendMail(message);
@@ -111,6 +125,7 @@ export function sendVerificationEmail(to: string, name: string, link: string): P
     to,
     subject: "Confirmă adresa de email pentru BrandScope",
     template: "verify-email",
+    preheader: "Un click și contul tău e activ. Linkul e valabil 24 de ore.",
     vars: { name, link },
     text: `Bun venit în BrandScope, ${name}! Confirmă emailul: ${link} (valabil 24 de ore).`,
     devLink: link,
@@ -122,6 +137,7 @@ export function sendPasswordResetEmail(to: string, link: string, validMinutes: n
     to,
     subject: "Resetează parola BrandScope",
     template: "reset-password",
+    preheader: `Alege o parolă nouă. Linkul e valabil ${validMinutes} de minute și merge o singură dată.`,
     vars: { link, minutes: String(validMinutes) },
     text:
       `Ai cerut resetarea parolei BrandScope. Alege o parolă nouă aici: ${link} ` +
@@ -135,6 +151,7 @@ export function sendPasswordChangedEmail(to: string, forgotLink: string): Promis
     to,
     subject: "Parola BrandScope a fost schimbată",
     template: "password-changed",
+    preheader: "Dacă nu ai fost tu, resetează parola imediat.",
     vars: { forgotLink },
     text:
       "Parola contului tău BrandScope a fost schimbată și toate sesiunile vechi au fost închise. " +
@@ -147,6 +164,7 @@ export function sendAccountExistsEmail(to: string, loginLink: string, forgotLink
     to,
     subject: "Ai deja un cont BrandScope",
     template: "account-exists",
+    preheader: "Adresa ta are deja un cont confirmat: intră sau resetează parola.",
     vars: { loginLink, forgotLink },
     text:
       `Cineva (probabil tu) a încercat să facă un cont nou cu această adresă, dar ai deja unul. ` +
@@ -171,6 +189,7 @@ export function sendCampaignInvitationEmail(to: string, mail: CampaignInvitation
     to,
     subject: `${mail.brandName} te invită în campania „${mail.title}”`,
     template: "campaign-invitation",
+    preheader: `${mail.fee} pentru „${mail.title}”. Răspunde până la ${mail.expiresAt}.`,
     vars: { ...mail },
     text:
       `Salut, ${mail.creatorName}! ${mail.brandName} te invită în campania „${mail.title}” (${mail.product}). ` +
@@ -179,7 +198,11 @@ export function sendCampaignInvitationEmail(to: string, mail: CampaignInvitation
   });
 }
 
+/** Ce s-a întâmplat: fiecare tip are propriul șablon (`campaign-<tip>.html`); fără tip, șablonul general. */
+export type CampaignUpdateKind = "accepted" | "declined" | "withdrawn" | "cancelled";
+
 export interface CampaignUpdateMail {
+  kind?: CampaignUpdateKind;
   /** Titlul mare din email, ex. „Iulia SCS a acceptat invitația”. */
   heading: string;
   /** Un paragraf cu ce s-a întâmplat. */
@@ -188,13 +211,15 @@ export interface CampaignUpdateMail {
   linkLabel: string;
 }
 
-/** Notificări scurte despre o campanie: răspuns la invitație, invitație retrasă, campanie anulată. */
+/** Notificări despre o campanie: invitație acceptată sau refuzată, invitație retrasă, campanie anulată. */
 export function sendCampaignUpdateEmail(to: string, mail: CampaignUpdateMail): Promise<void> {
+  const { kind, ...vars } = mail;
   return send({
     to,
     subject: mail.heading,
-    template: "campaign-update",
-    vars: { ...mail },
+    template: kind ? `campaign-${kind}` : "campaign-update",
+    preheader: mail.message,
+    vars,
     text: `${mail.heading}. ${mail.message} ${mail.linkLabel}: ${mail.link}`,
     devLink: mail.link,
   });
@@ -214,6 +239,7 @@ export function sendAccountActivationEmail(to: string, mail: AccountActivationMa
     to,
     subject: `Activează contul BrandScope pentru ${mail.organization}`,
     template: "account-activation",
+    preheader: `Alege-ți parola și intră în contul ${mail.organization}.`,
     vars: { organization: mail.organization, kind: mail.kind, link: mail.link, days: String(mail.days) },
     text:
       `Echipa BrandScope a creat contul ${mail.organization} (${mail.kind}) pentru adresa ta. ` +
