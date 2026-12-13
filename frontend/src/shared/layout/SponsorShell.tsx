@@ -3,6 +3,7 @@ import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "@/features/auth/AuthContext";
 import { formatDayLong } from "@/shared/lib/format";
 import IconRail from "./IconRail";
+import { navSections } from "./nav";
 import { FRAME_H, FRAME_MIN } from "./frame";
 import { useI18n } from "@/shared/i18n/LanguageContext";
 import LanguageToggle from "@/shared/i18n/LanguageToggle";
@@ -21,12 +22,7 @@ export default function SponsorShell({ title, subtitle, actions, children, roleL
     const { user, signOut } = useAuth();
     const navigate = useNavigate();
     const { t } = useI18n();
-    const NAV: { label: string; to?: string }[] = [
-        { label: t.rail.dashboard, to: "/" },
-        { label: t.rail.campaigns, to: "/cont/campanii" },
-        { label: t.rail.messages },
-        { label: t.rail.account },
-    ];
+    const NAV = navSections(user!.organization.type, t.rail);
     const name = user!.organization.name;
 
     const onSignOut = async () => {

@@ -8,6 +8,7 @@ import SignUpPage from '@/features/auth/pages/SignUpPage'
 import ForgotPasswordPage from '@/features/auth/pages/ForgotPasswordPage'
 import VerifyEmailPage from '@/features/auth/pages/VerifyEmailPage'
 import ResetPasswordPage from '@/features/auth/pages/ResetPasswordPage'
+import ActivatePage from '@/features/auth/pages/ActivatePage'
 import AccountPage from './AccountPage'
 import FullDashboardSkeleton from '@/shared/layout/DashboardSkeleton'
 import { useAuth } from '@/features/auth/AuthContext'
@@ -43,12 +44,18 @@ export default function App() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/activate" element={<ActivatePage />} />
         <Route path="/cont" element={<Navigate to="/" replace />} />
         <Route path="/cont/campanii" element={<AccountPage section="campaigns" />} />
         <Route path="/cont/campanii/:id" element={<AccountPage section="workspace" />} />
         <Route path="/cont/rapoarte/:id" element={<AccountPage section="report" />} />
         <Route path="/cont/campanii/:id/colaborare" element={<AccountPage section="collaboration" />} />
         <Route path="/cont/campanii/:id/colaborare/:creatorId" element={<AccountPage section="collaboration" />} />
+        <Route path="/cont/live" element={<AccountPage section="live" />} />
+        <Route path="/cont/live/:id" element={<AccountPage section="live" />} />
+        <Route path="/cont/festivaluri" element={<AccountPage section="festivals" />} />
+        <Route path="/cont/festivaluri/:id" element={<AccountPage section="festivals" />} />
+        <Route path="/cont/festival" element={<AccountPage section="festivalSettings" />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </AuthProvider>

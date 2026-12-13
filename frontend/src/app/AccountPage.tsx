@@ -10,13 +10,17 @@ import ReportPage from "@/features/campaigns/pages/ReportPage";
 import CollaborationPage from "@/features/campaigns/pages/CollaborationPage";
 import FestivalCampaignsPage from "@/features/festival/pages/FestivalCampaignsPage";
 import FestivalDashboardPage from "@/features/festival/pages/FestivalDashboardPage";
+import FestivalSettingsPage from "@/features/festival/pages/FestivalSettingsPage";
+import LivePage from "@/features/live/pages/LivePage";
+import MyFestivalsPage from "@/features/live/pages/MyFestivalsPage";
+import AdminPage from "@/features/admin/AdminPage";
 import InfluencerCampaignsPage from "@/features/influencer/pages/InfluencerCampaignsPage";
 import InfluencerDashboardPage from "@/features/influencer/pages/InfluencerDashboardPage";
 import SponsorCampaignsPage from "@/features/sponsor/pages/SponsorCampaignsPage";
 import SponsorDashboardPage from "@/features/sponsor/pages/SponsorDashboardPage";
 
 // Pagina de după autentificare. Deocamdată arată cine ești; dashboard-urile fiecărui tip de cont vin ulterior.
-export default function AccountPage({ section = "dashboard" }: { section?: "dashboard" | "campaigns" | "workspace" | "report" | "collaboration" }) {
+export default function AccountPage({ section = "dashboard" }: { section?: "dashboard" | "campaigns" | "workspace" | "report" | "collaboration" | "live" | "festivals" | "festivalSettings" }) {
     const { user, loading, signOut } = useAuth();
     const navigate = useNavigate();
     const { t, apiError } = useI18n();
@@ -27,6 +31,12 @@ export default function AccountPage({ section = "dashboard" }: { section?: "dash
     if (!user) return <Navigate to="/login" replace />;
     // influencerii au dashboard propriu; sponsorii și festivalele au deocamdată doar pagina simplă de mai jos
     // pagina unei campanii (clipuri, aprobări, rapoarte) e aceeași pentru brand și influencer
+    // live-ul festivalurilor e comun pentru toate tipurile de cont
+    if (section === "live") return <LivePage />;
+    // echipa BrandScope: panoul de festivaluri
+    if (user.organization.type === "ADMIN") return <AdminPage />;
+    if (section === "festivals" && (user.organization.type === "BRAND" || user.organization.type === "CREATOR")) return <MyFestivalsPage />;
+    if (section === "festivalSettings" && user.organization.type === "FESTIVAL") return <FestivalSettingsPage />;
     if (section === "workspace" && user.organization.type !== "FESTIVAL") return <CampaignWorkspacePage />;
     if (section === "report" && user.organization.type !== "FESTIVAL") return <ReportPage />;
     if (section === "collaboration" && user.organization.type !== "FESTIVAL") return <CollaborationPage />;

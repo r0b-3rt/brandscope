@@ -54,3 +54,58 @@ export const getFestivalTraffic = () => {
     const from = new Date(to.getTime() - 6 * 3_600_000);
     return api<FestivalTraffic>("get", `/festival/live/traffic?bucket=15&from=${from.toISOString()}&to=${to.toISOString()}`);
 };
+
+// ---------- Setările festivalului: datele, standurile (cu senzorii ESP32) și echipa ----------
+
+export interface FestivalAccount {
+    id: string;
+    name: string;
+    startsAt: string | null;
+    endsAt: string | null;
+    /** Costurile festivalului, în bani. */
+    costs: number;
+}
+
+export interface Stand {
+    id: string;
+    name: string;
+    brandId: string;
+    brandName: string | null;
+    x: number;
+    y: number;
+    fee: number;
+    calibration: number;
+    lastSeenAt: string | null;
+}
+
+/** Ce se pune în ESP32. Cheia vine o singură dată (la creare sau la schimbare). */
+export interface SensorSetup {
+    standId: string;
+    key: string;
+    endpoint: string;
+    header: string;
+    note: string;
+}
+
+export interface FestivalMember {
+    id: string;
+    email: string | null;
+    role: "OWNER" | "MEMBER";
+    canViewStats: boolean;
+}
+
+export const getFestivalAccount = () => api<FestivalAccount>("get", "/festival/account");
+export const updateFestivalAccount = (body: Partial<Pick<FestivalAccount, "name" | "startsAt" | "endsAt" | "costs">>) =>
+    api<FestivalAccount>("patch", "/festival/account", body);
+
+export const getStands = () => api<Stand[]>("get", "/festival/stands");
+export const searchBrands = (q: string) => api<{ id: string; name: string; niche: string | null }[]>("get", `/festival/brands?q=${encodeURIComponent(q)}`);
+export const createStand = (body: { brandId: string; name: string; x: number; y: number; fee?: number }) =>
+    api<Stand & { sensor: SensorSetup }>("post", "/festival/stands", body);
+export const updateStand = (id: string, body: Partial<Pick<Stand, "name" | "x" | "y" | "fee" | "calibration">>) => api<Stand>("patch", `/festival/stands/${id}`, body);
+export const rotateSensorKey = (id: string) => api<Stand & { sensor: SensorSetup }>("post", `/festival/stands/${id}/sensor-key`, {});
+
+export const getMembers = () => api<FestivalMember[]>("get", "/festival/members");
+export const addMember = (email: string, canViewStats: boolean) =>
+    api<{ email: string; activationLink?: string }>("post", "/festival/members", { email, canViewStats });
+export const setMemberStats = (id: string, canViewStats: boolean) => api<FestivalMember>("patch", `/festival/members/${id}`, { canViewStats });

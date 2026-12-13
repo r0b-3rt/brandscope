@@ -172,7 +172,7 @@ export const en: Dict = {
     },
 
     account: {
-        orgLabels: { CREATOR: "Influencer account", BRAND: "Brand account", FESTIVAL: "Festival account" },
+        orgLabels: { CREATOR: "Influencer account", BRAND: "Brand account", FESTIVAL: "Festival account", ADMIN: "BrandScope admin" },
         greeting: "Hi",
         signedIn: "You're signed in. Your account page is coming soon.",
         rows: { type: "Account type", name: "Name", email: "Email" },
@@ -207,6 +207,10 @@ export const en: Dict = {
         campaigns: "Campaigns",
         messages: "Messages",
         account: "Account",
+        live: "Live",
+        festivals: "Festivals",
+        festivalSettings: "Booths and team",
+        admin: "Festivals (admin)",
         soon: "soon",
         signOut: "Sign out",
     },

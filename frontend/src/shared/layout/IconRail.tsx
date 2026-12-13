@@ -28,6 +28,24 @@ const ICONS = {
             <path d="M15 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" />
         </svg>
     ),
+    live: (
+        <svg {...svg}>
+            <circle cx="12" cy="12" r="2" />
+            <path d="M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8" />
+        </svg>
+    ),
+    festivaluri: (
+        <svg {...svg}>
+            <path d="M3 20h18M5 20 12 4l7 16" />
+            <path d="M12 4v-1M9.5 20l2.5-6 2.5 6" />
+        </svg>
+    ),
+    setari: (
+        <svg {...svg}>
+            <circle cx="12" cy="12" r="3" />
+            <path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1" />
+        </svg>
+    ),
     mesaje: (
         <svg {...svg}>
             <path d="M4 5h16v11H9.5L4 20.5V5z" />
@@ -73,8 +91,8 @@ const initials = (name: string) =>
 // Bara verticală din stânga, pe toată înălțimea: profilul și secțiunile (tab-urile) sus, iar jos limba (RO / EN) și deconectarea (roșie).
 import { useI18n } from "@/shared/i18n/LanguageContext";
 import LanguageToggle from "@/shared/i18n/LanguageToggle";
-
-type Key = "dashboard" | "campanii" | "mesaje" | "cont";
+import { useAuth } from "@/features/auth/AuthContext";
+import { navSections } from "./nav";
 
 export default function IconRail({ name, role, onSignOut }: { name: string; role: string; onSignOut: () => void }) {
     const { t } = useI18n();
@@ -83,13 +101,9 @@ export default function IconRail({ name, role, onSignOut }: { name: string; role
     const day = fmt({ day: "numeric" });
     const month = fmt({ month: "short" }).replace(".", "");
     const year = fmt({ year: "numeric" });
-    // `to` = secțiune gata (link, activă după pagina curentă); fără `to` = „în curând”
-    const SECTIONS: { key: Key; label: string; to?: string; end?: boolean }[] = [
-        { key: "dashboard", label: t.rail.dashboard, to: "/", end: true },
-        { key: "campanii", label: t.rail.campaigns, to: "/cont/campanii" },
-        { key: "mesaje", label: t.rail.messages },
-        { key: "cont", label: t.rail.account },
-    ];
+    // `to` = secțiune gata (link, activă după pagina curentă); fără `to` = „în curând”. Secțiunile depind de tipul contului.
+    const { user } = useAuth();
+    const SECTIONS = navSections(user?.organization.type ?? "BRAND", t.rail);
     return (
         <aside className="hidden relative lg:flex lg:flex-col lg:items-center lg:gap-6 lg:rounded-3xl lg:border lg:border-paper/15 lg:pb-[28px] lg:pt-[39px]">
             {/* profil */}

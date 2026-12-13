@@ -171,7 +171,7 @@ export const ro = {
     },
 
     account: {
-        orgLabels: { CREATOR: "Cont influencer", BRAND: "Cont brand", FESTIVAL: "Cont festival" },
+        orgLabels: { CREATOR: "Cont influencer", BRAND: "Cont brand", FESTIVAL: "Cont festival", ADMIN: "Admin BrandScope" },
         greeting: "Salut",
         signedIn: "Ești autentificat. Pagina contului tău vine în curând.",
         rows: { type: "Tip de cont", name: "Nume", email: "Email" },
@@ -206,6 +206,10 @@ export const ro = {
         campaigns: "Campanii",
         messages: "Mesaje",
         account: "Cont",
+        live: "Live",
+        festivals: "Festivaluri",
+        festivalSettings: "Standuri și echipă",
+        admin: "Festivaluri (admin)",
         soon: "curând",
         signOut: "Deconectează-te",
     },
