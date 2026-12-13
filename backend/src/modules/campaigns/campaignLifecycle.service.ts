@@ -4,7 +4,7 @@ import { logger } from "../../config/logger.js";
 import { TIMEZONE } from "../../config/constants.js";
 import { conflict, notFound, validationError } from "../../core/errors/httpErrors.js";
 import {
-  sendCampaignInvitationEmail, sendCampaignUpdateEmail, sendInBackground,
+  sendCampaignInvitationEmail, sendCampaignUpdateEmail, sendInBackground, type CampaignUpdateKind,
 } from "../../integrations/email/mailer.js";
 import { MembershipModel } from "../organizations/memberships.model.js";
 import { OrganizationModel } from "../organizations/organizations.model.js";
@@ -260,6 +260,7 @@ export async function revokeInvitation(id: string, brandId: string, creatorId: s
   );
   if (result.modifiedCount) {
     notifyCreator(campaign, creatorId, {
+      kind: "withdrawn",
       heading: "Invitația a fost retrasă",
       message: `Invitația la campania „${campaign.title}” a fost retrasă de brand.${reason ? ` Motiv: ${reason}` : ""}`,
     });
@@ -285,6 +286,7 @@ export async function cancelCampaign(id: string, brandId: string, reason?: strin
     for (const d of campaign.deliverables) {
       if (!["INVITED", "ACCEPTED"].includes(deliverableStatus(d))) continue;
       notifyCreator(campaign, String(d.creatorId), {
+        kind: "cancelled",
         heading: "Campanie anulată",
         message: `Campania „${campaign.title}” a fost anulată de brand.${reason ? ` Motiv: ${reason}` : ""}`,
       });
@@ -341,6 +343,7 @@ export async function respondToInvitation(
   if (decision === "ACCEPTED") await ensureTrackingLink(campaign, current.creatorId);
   const creator = await OrganizationModel.findById(creatorId).select("name").lean();
   notifyBrand(campaign, {
+    kind: decision === "ACCEPTED" ? "accepted" : "declined",
     heading: `${creator?.name ?? "Influencerul"} a ${decision === "ACCEPTED" ? "acceptat" : "refuzat"} invitația`,
     message: decision === "ACCEPTED"
       ? `${creator?.name ?? "Influencerul"} a acceptat campania „${campaign.title}”. Poate începe să urce clipuri.`
@@ -439,27 +442,27 @@ function notifyInvitation(campaign: Pick<Campaign, "title" | "product" | "brandI
         fee: lei(deliverable.fee),
         deadline: dateLabel(deliverable.deadline),
         expiresAt: dateLabel(deliverable.expiresAt),
-        link: `${env.CLIENT_URL}/influencer/campaigns/${String(campaign._id)}`,
+        link: `${env.CLIENT_URL}/cont/campanii`,
       });
     }
   })(), "campaign-invitation");
 }
 
-function notifyCreator(campaign: { _id: unknown }, creatorId: string, mail: { heading: string; message: string }) {
+function notifyCreator(campaign: { _id: unknown }, creatorId: string, mail: { kind: CampaignUpdateKind; heading: string; message: string }) {
   sendInBackground((async () => {
     for (const to of await organizationEmails(creatorId)) {
       await sendCampaignUpdateEmail(to, {
-        ...mail, link: `${env.CLIENT_URL}/influencer/campaigns/${String(campaign._id)}`, linkLabel: "Vezi campania",
+        ...mail, link: `${env.CLIENT_URL}/cont/campanii`, linkLabel: "Vezi campaniile",
       });
     }
   })(), "campaign-creator-update");
 }
 
-function notifyBrand(campaign: { _id: unknown; brandId: unknown }, mail: { heading: string; message: string }) {
+function notifyBrand(campaign: { _id: unknown; brandId: unknown }, mail: { kind: CampaignUpdateKind; heading: string; message: string }) {
   sendInBackground((async () => {
     for (const to of await organizationEmails(campaign.brandId)) {
       await sendCampaignUpdateEmail(to, {
-        ...mail, link: `${env.CLIENT_URL}/sponsor/campaigns/${String(campaign._id)}`, linkLabel: "Vezi campania",
+        ...mail, link: `${env.CLIENT_URL}/cont/campanii/${String(campaign._id)}`, linkLabel: "Deschide campania",
       });
     }
   })(), "campaign-brand-update");
