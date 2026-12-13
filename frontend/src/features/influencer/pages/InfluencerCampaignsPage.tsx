@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import ContractModal from "@/features/campaigns/contract/ContractModal";
 import { contractNumber } from "@/features/campaigns/contract/ContractView";
 import Card from "@/shared/components/Card";
+import FullDashboardSkeleton from "@/shared/layout/DashboardSkeleton";
+import FilterBar from "@/shared/components/FilterBar";
 import SponsorShell from "@/shared/layout/SponsorShell";
 import { errorMessage } from "@/shared/lib/api";
 import { useAuth } from "@/features/auth/AuthContext";
@@ -221,8 +223,24 @@ export default function InfluencerCampaignsPage() {
     const openMine = open ? mine(open) : null;
     const canRespond = openMine?.actions.includes("ACCEPT");
 
+    // până sosesc datele, tot ecranul e schelet (și bara din stânga), ca totul să apară deodată
+    if (!campaigns && !error) return <FullDashboardSkeleton variant="campaigns" />;
+
     return (
-        <SponsorShell title="Campanii" subtitle="Ofertele primite de la branduri și campaniile tale." roleLabel="Influencer">
+        <SponsorShell
+            hideHeader
+            fit
+            title="Campanii"
+            subtitle="Ofertele primite de la branduri și campaniile tale."
+            roleLabel="Influencer"
+            toolbar={
+                <FilterBar
+                    items={GROUPS.map(g => ({ key: g.id, label: g.label, count: counts(g.id), highlight: g.id === "invitations" && counts(g.id) > 0 }))}
+                    active={active}
+                    onChange={setGroup}
+                />
+            }
+        >
             {error && (
                 <Card className="flex items-center justify-between gap-4">
                     <p role="alert" className="text-sm text-red-300">
@@ -234,29 +252,7 @@ export default function InfluencerCampaignsPage() {
                 </Card>
             )}
 
-            <div className="flex flex-wrap gap-2">
-                {GROUPS.map(g => (
-                    <button
-                        key={g.id}
-                        type="button"
-                        onClick={() => setGroup(g.id)}
-                        className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${active === g.id ? "bg-paper text-midnight" : "border border-paper/20 text-paper/70 hover:text-paper"}`}
-                    >
-                        {g.label}{" "}
-                        <span className={g.id === "invitations" && counts(g.id) > 0 && active !== g.id ? "rounded-full bg-accent px-1.5 text-midnight" : "opacity-60"}>{counts(g.id)}</span>
-                    </button>
-                ))}
-            </div>
-
             {notice && <p className="rounded-2xl bg-paper/5 px-4 py-3 text-sm">{notice}</p>}
-
-            {!campaigns && !error && (
-                <div className="flex flex-col gap-4" aria-busy="true">
-                    {[0, 1].map(i => (
-                        <div key={i} className="h-60 animate-pulse rounded-3xl border border-paper/10 bg-paper/[0.04]" />
-                    ))}
-                </div>
-            )}
 
             {campaigns && (
                 <div className="fade-in flex flex-col gap-4">

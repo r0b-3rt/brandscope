@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { FRAME_MIN } from "@/shared/layout/frame";
 import IconRail from "@/shared/layout/IconRail";
 import AddCampaignModal from "@/features/influencer/components/AddCampaignModal";
 import CampaignTable from "@/features/dashboard/CampaignTable";
 import Card, { CardLabel } from "@/shared/components/Card";
-import { MainSkeleton } from "@/shared/layout/DashboardSkeleton";
+import FullDashboardSkeleton from "@/shared/layout/DashboardSkeleton";
 import DeadlineCalendar from "@/features/dashboard/DeadlineCalendar";
 import ScoreChart from "@/features/dashboard/ScoreChart";
 import { useI18n } from "@/shared/i18n/LanguageContext";
@@ -49,9 +50,13 @@ export default function InfluencerDashboardPage() {
     const active = data?.campaigns.filter(c => c.status === "ACTIVE") ?? [];
     const toDeliver = active.reduce((sum, c) => sum + campaignProgress(c).remaining, 0);
 
+    // până sosesc datele, tot ecranul e schelet (și bara din stânga), ca totul să apară deodată
+    if (!data && !error) return <FullDashboardSkeleton withHeader />;
+
     return (
-        <div className="min-h-svh font-sans text-paper">
-            <div className="mx-auto grid max-w-[96rem] gap-6 p-3 sm:p-5 lg:grid-cols-[4.5rem_1fr]">
+        <div className="fade-in flex min-h-svh items-center justify-center font-sans text-paper">
+          <div className="w-full max-w-[96rem] p-3 sm:p-5">
+            <div className={`grid gap-6 lg:grid-cols-[4.5rem_1fr] ${FRAME_MIN}`}>
                 {/* bara verticală din stânga (pe mobil dispare, iar „Ieși” apare în antet) */}
                 <IconRail name={name} role={t.dash.influencerRole} onSignOut={onSignOut} />
 
@@ -62,7 +67,7 @@ export default function InfluencerDashboardPage() {
                             <p className="text-sm text-paper/60">{t.dash.influencerGreeting(name)}</p>
                         </div>
                         <div className="flex items-center gap-3">
-                            <LanguageToggle className="text-sm" />
+                            <LanguageToggle className="text-sm lg:hidden" />
                             <span className="hidden rounded-full border border-paper/20 px-4 py-2.5 text-sm font-medium sm:inline">{formatDayLong(new Date())}</span>
                             <button
                                 type="button"
@@ -88,10 +93,8 @@ export default function InfluencerDashboardPage() {
                         </Card>
                     )}
 
-                    {!data && !error && <MainSkeleton />}
-
                     {data && (
-                        <div className="fade-in flex flex-col gap-5">
+                        <div className="flex flex-1 flex-col gap-5">
                             {/* cifrele principale */}
                             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                                 <Card dark className="flex flex-col justify-between gap-6">
@@ -149,11 +152,12 @@ export default function InfluencerDashboardPage() {
                                 <DeadlineCalendar campaigns={data.campaigns} />
                             </div>
 
-                            <CampaignTable campaigns={data.campaigns} onAdd={() => setAdding(true)} />
+                            <CampaignTable className="flex-1" campaigns={data.campaigns} onAdd={() => setAdding(true)} />
                         </div>
                     )}
                 </main>
             </div>
+          </div>
 
             {adding && <AddCampaignModal email={user!.user.email} onClose={() => setAdding(false)} />}
         </div>

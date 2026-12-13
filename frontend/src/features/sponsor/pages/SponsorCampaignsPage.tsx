@@ -4,6 +4,8 @@ import Card from "@/shared/components/Card";
 import ContractModal from "@/features/campaigns/contract/ContractModal";
 import { contractNumber } from "@/features/campaigns/contract/ContractView";
 import CampaignFormModal from "@/features/sponsor/components/CampaignFormModal";
+import FullDashboardSkeleton from "@/shared/layout/DashboardSkeleton";
+import FilterBar from "@/shared/components/FilterBar";
 import SponsorShell from "@/shared/layout/SponsorShell";
 import { errorMessage } from "@/shared/lib/api";
 import { daysUntil, formatDayLong, formatMoney } from "@/shared/lib/format";
@@ -178,8 +180,17 @@ export default function SponsorCampaignsPage() {
     const visible = campaigns?.filter(c => !filter || c.status === filter) ?? [];
     const count = (status: CampaignStatus | null) => campaigns?.filter(c => !status || c.status === status).length ?? 0;
 
+    // până sosesc datele, tot ecranul e schelet (și bara din stânga), ca totul să apară deodată
+    if (!campaigns && !error) return <FullDashboardSkeleton variant="campaigns" />;
+
     return (
-        <SponsorShell title="Campanii" subtitle="Ofertele tale de campanie și răspunsurile influencerilor.">
+        <SponsorShell
+            hideHeader
+            fit
+            title="Campanii"
+            subtitle="Ofertele tale de campanie și răspunsurile influencerilor."
+            toolbar={<FilterBar items={FILTERS.map(f => ({ key: f.status, label: f.label, count: count(f.status) }))} active={filter} onChange={setFilter} />}
+        >
             {error && (
                 <Card className="flex items-center justify-between gap-4">
                     <p role="alert" className="text-sm text-red-300">
@@ -191,28 +202,7 @@ export default function SponsorCampaignsPage() {
                 </Card>
             )}
 
-            <div className="flex flex-wrap gap-2">
-                {FILTERS.map(f => (
-                    <button
-                        key={f.label}
-                        type="button"
-                        onClick={() => setFilter(f.status)}
-                        className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${filter === f.status ? "bg-paper text-midnight" : "border border-paper/20 text-paper/70 hover:text-paper"}`}
-                    >
-                        {f.label} <span className="opacity-60">{count(f.status)}</span>
-                    </button>
-                ))}
-            </div>
-
             {notice && <p className="rounded-2xl bg-paper/5 px-4 py-3 text-sm">{notice}</p>}
-
-            {!campaigns && !error && (
-                <div className="flex flex-col gap-4" aria-busy="true">
-                    {[0, 1].map(i => (
-                        <div key={i} className="h-64 animate-pulse rounded-3xl border border-paper/10 bg-paper/[0.04]" />
-                    ))}
-                </div>
-            )}
 
             {campaigns && (
                 <div className="fade-in flex flex-col gap-4">

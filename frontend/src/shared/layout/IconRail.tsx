@@ -70,13 +70,19 @@ const initials = (name: string) =>
         .map(w => w[0]!.toUpperCase())
         .join("");
 
-// Bara verticală din stânga, pe toată înălțimea: profilul sus, secțiunile la mijloc, deconectarea (roșie) jos.
+// Bara verticală din stânga, pe toată înălțimea: profilul și secțiunile (tab-urile) sus, iar jos limba (RO / EN) și deconectarea (roșie).
 import { useI18n } from "@/shared/i18n/LanguageContext";
+import LanguageToggle from "@/shared/i18n/LanguageToggle";
 
 type Key = "dashboard" | "campanii" | "mesaje" | "cont";
 
 export default function IconRail({ name, role, onSignOut }: { name: string; role: string; onSignOut: () => void }) {
     const { t } = useI18n();
+    // data de azi, în ora României, pe trei rânduri: ziua, luna, anul
+    const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(t.locale, { timeZone: "Europe/Bucharest", ...o }).format(new Date());
+    const day = fmt({ day: "numeric" });
+    const month = fmt({ month: "short" }).replace(".", "");
+    const year = fmt({ year: "numeric" });
     // `to` = secțiune gata (link, activă după pagina curentă); fără `to` = „în curând”
     const SECTIONS: { key: Key; label: string; to?: string; end?: boolean }[] = [
         { key: "dashboard", label: t.rail.dashboard, to: "/", end: true },
@@ -85,7 +91,7 @@ export default function IconRail({ name, role, onSignOut }: { name: string; role
         { key: "cont", label: t.rail.account },
     ];
     return (
-        <aside className="hidden lg:sticky lg:top-5 lg:flex lg:h-[calc(100svh-2.5rem)] lg:flex-col lg:items-center lg:justify-between lg:self-start lg:rounded-3xl lg:border lg:border-paper/15 lg:py-4">
+        <aside className="hidden relative lg:flex lg:flex-col lg:items-center lg:gap-6 lg:rounded-3xl lg:border lg:border-paper/15 lg:pb-[28px] lg:pt-[39px]">
             {/* profil */}
             <div className="group relative grid size-11 place-items-center rounded-full bg-accent text-sm font-semibold text-midnight">
                 {initials(name)}
@@ -125,7 +131,16 @@ export default function IconRail({ name, role, onSignOut }: { name: string; role
                 )}
             </nav>
 
-            {/* deconectare */}
+            {/* data de azi, exact în centrul barei */}
+            <div aria-label={`${day} ${month} ${year}`} className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 flex-col items-center leading-none">
+                <span className="font-heading text-2xl font-extrabold tabular-nums">{day}</span>
+                <span className="mt-1.5 text-[0.65rem] font-semibold uppercase tracking-widest text-paper/70">{month}</span>
+                <span className="mt-1 text-[0.6rem] tabular-nums tracking-wider text-paper/40">{year}</span>
+            </div>
+
+            {/* jos: limba și deconectarea */}
+            <div className="mt-auto flex flex-col items-center gap-6">
+                <LanguageToggle vertical />
             <button
                 type="button"
                 onClick={onSignOut}
@@ -135,6 +150,7 @@ export default function IconRail({ name, role, onSignOut }: { name: string; role
                 {ICONS.logout}
                 <Tip>{t.rail.signOut}</Tip>
             </button>
+            </div>
         </aside>
     );
 }

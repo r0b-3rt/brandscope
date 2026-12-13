@@ -39,11 +39,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         else localStorage.removeItem("bs_session");
     }, [user, loading]);
 
+    // Deconectarea duce întotdeauna la „/”, sus în pagina de prezentare (încărcare curată, cu intro-ul), chiar dacă cererea către server eșuează.
     const signOut = useCallback(async () => {
         try {
             await logout();
+        } catch {
+            /* sesiunea locală se închide oricum */
         } finally {
             setUser(null);
+            localStorage.removeItem("bs_session");
+            window.location.replace("/");
         }
     }, []);
 
