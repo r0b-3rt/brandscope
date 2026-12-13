@@ -51,15 +51,24 @@ Brandurile plătesc pe un stand și pe câțiva influenceri, iar la reînnoire c
 
 | Cont | În aplicație |
 |---|---|
-| **Brand** | Dashboard (buget, campanii active, scor mediu, influenceri) · campanii scrise ca un contract, cu publicare și anulare · review de clipuri asistat de AI · raport pe fiecare postare, cu PDF · raportul colaborării, cu verdict și recomandări |
-| **Influencer** | Invitații cu contractul la vedere · verificare AI înainte de trimitere · dashboard cu câștiguri, nota, cel mai bun clip, termene și campanii · linkul scurt personal · rapoartele clipurilor sale |
-| **Festival** | Dashboard cu branduri, influenceri, profit, graficul traficului de la standuri și efectul postărilor · campaniile din festival, filtrate pe brand |
+| **Brand** | Dashboard (buget, campanii active, scor mediu, influenceri) · campanii scrise ca un contract, cu publicare și anulare · review de clipuri asistat de AI · raport pe fiecare postare, cu PDF · raportul colaborării, cu verdict și recomandări · la festival: standul, locul în clasament, costul pe vizitator, ROI și ce a adus fiecare ambasador |
+| **Influencer** | Invitații cu contractul la vedere · verificare AI înainte de trimitere · dashboard cu câștiguri, nota, cel mai bun clip, termene și campanii · linkul scurt personal · rapoartele clipurilor sale · la festival: câștigul, traficul adus și locul între ambasadori |
+| **Festival** | Dashboard cu branduri, influenceri, profit, graficul traficului de la standuri și efectul postărilor · campaniile din festival, filtrate pe brand · standuri cu poziție, taxă, calibrare și cheie ESP32 · echipa festivalului |
+| **Admin BrandScope** | Creează festivaluri și retrimite linkul de activare |
 
 Conturile de festival le creează doar echipa BrandScope. Influencerii și brandurile își fac singuri cont.
 
-### Live-ul festivalului (API)
+### Live-ul festivalului
 
-Backend-ul calculează în timp real harta de căldură a standurilor, clasamentul lor, ora de vârf și efectul fiecărei postări („înainte 180 de oameni pe oră, după 420”), și le trimite prin Socket.IO. Aplicația web afișează deocamdată cifrele agregate, graficul de trafic și tabelele. **Ecranul cu harta live și paginile de stand sunt pasul următor.**
+Organizatorul, brandurile, ambasadorii și adminii BrandScope văd același ecran, care se reîmprospătează singur la 15 secunde:
+
+- **harta de căldură** a standurilor (cercuri mai mari și mai aprinse unde e aglomerat), cu standul tău marcat;
+- oamenii de la standuri acum, în ultima oră și în 24 de ore, ora de vârf și câți senzori sunt online;
+- **clasamentul standurilor**;
+- graficul traficului din ultimele 6 ore, cu o linie la fiecare postare a unui ambasador;
+- efectul fiecărei postări, de exemplu „180 → 420 oameni pe oră”, la stand și pe tot festivalul.
+
+Backend-ul trimite aceleași date și prin Socket.IO, pentru clienți care vor actualizări instantanee.
 
 ## Nota BrandScope
 
@@ -128,7 +137,7 @@ telefoanele din jur ──BLE──► ESP32 la stand ──WiFi, o dată pe min
 brandscope/
 ├── frontend/src/
 │   ├── app/              rutele și pagina de după autentificare
-│   ├── features/         landing, auth, influencer, sponsor, festival, campaigns, dashboard
+│   ├── features/         landing, auth, influencer, sponsor, festival, live, admin, campaigns, dashboard
 │   ├── shared/           componente, layout, i18n, utilitare
 │   └── styles/           culori, fonturi, stiluri globale
 ├── backend/
@@ -181,6 +190,7 @@ Fără chei externe, `DATA_MODE=mock` folosește cifre simulate, AI-ul cade pe t
 | `backend` | `npm run simulate -- --boost cartofiseria` | triplează traficul unui stand, ca după o postare |
 | `backend` | `npm run create-admin -- --email tu@email.ro` | creează primul admin BrandScope |
 | `backend` | `npm run create-festival -- --email x@y.ro --name "Festival"` | creează un festival |
+| `backend` | `npm run emails:preview` | randează toate emailurile în `storage/tmp/email-previews/`, fără să le trimită |
 | `frontend` | `npm run build` · `npm run lint` | build · lint |
 
 ### Variabile de mediu
@@ -229,7 +239,7 @@ După `npm run seed`:
 3. **Brandul** aprobă. **Iulia** pune linkul: „Am postat”.
 4. **Brandul** generează raportul: notă, grafic, comparația cu reclamele, click-uri, vânzări cu cod, concluzie.
 5. **Raportul colaborării** dă verdictul și recomandă alți influenceri.
-6. **Festivalul** vede în dashboard brandurile, profitul și traficul de la standuri (cu `npm run simulate` pornit).
+6. **Live:** cu `npm run simulate -- --boost cartofiseria` pornit, standul crește pe hartă și în clasament, iar postarea Iuliei apare pe grafic.
 
 Scenariul complet: [`docs/demo.md`](docs/demo.md).
 
@@ -256,11 +266,10 @@ Răspunsurile au forma `{ "data": ... }` sau `{ "error": { "code", "message", "d
 | Campanii, contracte, invitații, termene | Traficul la standuri, cât nu sunt plăci într-un festival real |
 | Analiza video cu Gemini (cu cheie) | Vânzările din fișierele demo |
 | Rapoarte, note, PDF-uri, recomandări | |
-| API-ul live și codul senzorului | |
+| Ecranul live, harta și codul senzorului | |
 
 ## Unde mergem
 
-- Ecranul cu harta de căldură live și paginile de stand.
 - Date reale de pe platforme: TikTok Display API și Instagram Graph.
 - Senzori în teren: calibrare ghidată și alertă când un stand iese offline.
 - Vânzări direct din casa de marcat, în loc de PDF.
