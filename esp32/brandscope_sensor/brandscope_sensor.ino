@@ -71,10 +71,14 @@ String isoUtc(time_t t) {
 void conecteazaWiFi() {
   if (WiFi.status() == WL_CONNECTED) return;
   WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
+  WiFi.disconnect();                       // pornim curat, altfel o încercare veche rămâne „agățată”
+  delay(100);
   WiFi.begin(WIFI_SSID, WIFI_PASS);
-  Serial.print("Conectare WiFi");
+  Serial.printf("Conectare WiFi la \"%s\"", WIFI_SSID);
   for (int i = 0; i < 40 && WiFi.status() != WL_CONNECTED; i++) { delay(500); Serial.print("."); }
-  Serial.println(WiFi.status() == WL_CONNECTED ? " ok" : " nereușit (reîncerc mai târziu)");
+  if (WiFi.status() == WL_CONNECTED) Serial.printf(" ok (semnal %d dBm)\n", WiFi.RSSI());
+  else Serial.printf(" nereușit, cod %d (1 = rețeaua nu se vede: verifică numele și 2,4 GHz; 4/6 = parolă greșită)\n", WiFi.status());
 }
 
 // ---------- coada de minute ----------
@@ -112,7 +116,7 @@ void trimiteCoada() {
 
   Serial.printf("Trimis %d minute → HTTP %d %s\n", nrInCoada, status, raspuns.c_str());
   if (status == 200) nrInCoada = 0;        // salvate (sau deja existente)
-  else if (status == 401) Serial.println("!! Cheie sau stand greșit (verifică STAND_ID și SENSOR_KEY)");
+  else if (status == 401) Serial.printf("!! Serverul nu recunoaște standul %s cu cheia din cod (verifică STAND_ID și SENSOR_KEY)\n", STAND_ID);
   else if (status == 400) nrInCoada = 0;   // date refuzate (ex. ora greșită): nu le retrimitem la nesfârșit
 }
 
@@ -138,8 +142,10 @@ void setup() {
   BLEDevice::init("BrandScope");
   scanner = BLEDevice::getScan();
   scanner->setActiveScan(false);           // doar ascultă, nu întreabă telefoanele nimic
-  scanner->setInterval(100);
-  scanner->setWindow(99);
+  // WiFi și Bluetooth folosesc aceeași antenă: Bluetooth ascultă doar jumătate din timp,
+  // ca WiFi-ul să rămână conectat la hotspot (la 99% conexiunea cade).
+  scanner->setInterval(160);
+  scanner->setWindow(80);
 
   minutCurent = inceputMinut(time(nullptr));
   Serial.println("BrandScope senzor pornit.");
