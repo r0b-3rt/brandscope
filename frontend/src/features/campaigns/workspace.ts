@@ -1,3 +1,4 @@
+import { tr } from "@/shared/i18n/tr";
 import { api, apiUpload } from "@/shared/lib/api";
 import type { Platform } from "@/features/influencer/influencer";
 import type { CampaignDetail } from "@/features/sponsor/sponsor";
@@ -114,10 +115,14 @@ export const getReport = (role: Role, id: string) => api<FullReport>("get", `${b
 // „mock” = date de exemplu (fără conturi TikTok / Instagram conectate): se pot simula 24 de ore / 7 zile
 export const getDataMode = () => api<{ dataMode: "mock" | "live" }>("get", "/health").then(h => h.dataMode);
 export const reportTitle = (r: Pick<ReportSummary, "milestone" | "simulatedHours">) =>
-    r.simulatedHours ? `Simulare la ${r.simulatedHours === 168 ? "7 zile" : `${r.simulatedHours} de ore`}` : MILESTONE_LABEL[r.milestone];
+    r.simulatedHours ? tr(`Simulare la ${r.simulatedHours === 168 ? "7 zile" : `${r.simulatedHours} de ore`}`, `Simulation at ${r.simulatedHours === 168 ? "7 days" : `${r.simulatedHours} hours`}`) : MILESTONE_LABEL[r.milestone];
 export const reportPdfUrl = (id: string) => `/api/sponsor/reports/${id}/pdf`;
 
-export const MILESTONE_LABEL: Record<ReportSummary["milestone"], string> = { "24H": "La 24 de ore", "7D": "La 7 zile", MANUAL: "La cerere" };
+export const MILESTONE_LABEL: Record<ReportSummary["milestone"], string> = {
+    get "24H"() { return tr("La 24 de ore", "At 24 hours"); },
+    get "7D"() { return tr("La 7 zile", "At 7 days"); },
+    get MANUAL() { return tr("La cerere", "On request"); },
+};
 
 // „0:03”
 export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;

@@ -94,14 +94,14 @@ export default function DeadlineCalendar({ campaigns }: { campaigns: Campaign[] 
                 })}
             </div>
 
-            <div className="flex flex-col gap-2 border-t border-paper/10 pt-4">
+            <div className="flex h-[112px] flex-col gap-2 border-t border-paper/10 pt-4">
                 <p className="text-xs font-medium uppercase tracking-widest text-paper/50">
                     {selected ? t.calendar.onDay(formatDay(selected + "T12:00:00Z")) : t.calendar.upcoming}
                 </p>
                 {list.length === 0 ? (
                     <p className="text-sm text-paper/50">{selected ? t.calendar.noneDay : t.calendar.noneUpcoming}</p>
                 ) : (
-                    <ul className="flex flex-col gap-2">
+                    <ul data-lenis-prevent className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto [&::-webkit-scrollbar]:hidden" style={{ scrollbarWidth: "none" }}>
                         {list.map(d => {
                             const left = daysUntil(d.date);
                             return (

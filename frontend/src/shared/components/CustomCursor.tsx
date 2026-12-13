@@ -106,9 +106,9 @@ export default function CustomCursor() {
 
     return (
         <div ref={root} aria-hidden="true" className="pointer-events-none fixed left-0 top-0 z-[9999] mix-blend-difference">
-            <div ref={plus} className="absolute left-0 top-0 size-5">
-                <span className="absolute left-0 top-1/2 h-[1.5px] w-full -translate-y-1/2 bg-white" />
-                <span className="absolute left-1/2 top-0 h-full w-[1.5px] -translate-x-1/2 bg-white" />
+            <div ref={plus} className="absolute left-0 top-0 size-4">
+                <span className="absolute left-0 top-1/2 h-[2.5px] w-full -translate-y-1/2 bg-white" />
+                <span className="absolute left-1/2 top-0 h-full w-[2.5px] -translate-x-1/2 bg-white" />
             </div>
         </div>
     );

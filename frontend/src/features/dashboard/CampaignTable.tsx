@@ -12,12 +12,12 @@ function Status({ c }: { c: Campaign }) {
     return <span className="rounded-full border border-paper/30 px-3 py-1 text-xs font-medium text-paper">{t.table.toDeliver(p.remaining)}</span>;
 }
 
-export default function CampaignTable({ campaigns, onAdd }: { campaigns: Campaign[]; onAdd: () => void }) {
+export default function CampaignTable({ campaigns, onAdd, className = "" }: { campaigns: Campaign[]; onAdd: () => void; className?: string }) {
     const { t } = useI18n();
     const rows = [...campaigns].sort((a, b) => (campaignProgress(a).deadline ?? "").localeCompare(campaignProgress(b).deadline ?? ""));
 
     return (
-        <Card className="flex flex-col gap-4">
+        <Card className={`flex min-h-[362px] flex-col gap-4 ${className}`}>
             <div className="flex items-center justify-between gap-4">
                 <div>
                     <h2 className="text-base font-semibold">{t.table.title}</h2>
@@ -37,9 +37,10 @@ export default function CampaignTable({ campaigns, onAdd }: { campaigns: Campaig
                     {t.table.empty}
                 </p>
             ) : (
-                <div className="-mx-2 overflow-x-auto px-2">
+                // tabelul derulează în chenar când sunt multe campanii: chenarul și dashboard-ul nu cresc
+                <div data-lenis-prevent className="-mx-2 min-h-0 flex-1 overflow-auto px-2 [contain:size] [&::-webkit-scrollbar]:hidden" style={{ scrollbarWidth: "none" }}>
                     <table className="w-full min-w-[34rem] text-left text-sm">
-                        <thead>
+                        <thead className="sticky top-0 z-10 bg-page">
                             <tr className="text-xs text-paper/50">
                                 <th className="py-2 pr-4 font-medium">{t.table.campaign}</th>
                                 <th className="py-2 pr-4 font-medium">{t.table.brand}</th>

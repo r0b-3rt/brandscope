@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import CampaignTable from "@/features/dashboard/CampaignTable";
 import Card, { CardLabel } from "@/shared/components/Card";
-import { MainSkeleton } from "@/shared/layout/DashboardSkeleton";
+import FullDashboardSkeleton from "@/shared/layout/DashboardSkeleton";
 import DeadlineCalendar from "@/features/dashboard/DeadlineCalendar";
 import ScoreChart from "@/features/dashboard/ScoreChart";
 import SponsorShell from "@/shared/layout/SponsorShell";
@@ -42,8 +42,12 @@ export default function SponsorDashboardPage() {
     const average = history.length ? history.reduce((sum, h) => sum + h.score, 0) / history.length : null;
     const asRows = data ? asInfluencerCampaigns(data.campaigns) : [];
 
+    // până sosesc datele, tot ecranul e schelet (și bara din stânga), ca totul să apară deodată
+    if (!data && !error) return <FullDashboardSkeleton />;
+
     return (
         <SponsorShell
+            hideHeader
             title={t.dash.title}
             subtitle={t.sponsorDash.greeting(user!.organization.name)}
             actions={
@@ -67,10 +71,8 @@ export default function SponsorDashboardPage() {
                 </Card>
             )}
 
-            {!data && !error && <MainSkeleton />}
-
             {data && (
-                <div className="fade-in flex flex-col gap-5">
+                <div className="flex flex-1 flex-col gap-5">
                     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                         <Card dark className="flex flex-col justify-between gap-6">
                             <CardLabel dark>{t.sponsorDash.invested}</CardLabel>
@@ -124,7 +126,7 @@ export default function SponsorDashboardPage() {
                         <DeadlineCalendar campaigns={asRows} />
                     </div>
 
-                    <CampaignTable campaigns={asRows} onAdd={toCampaigns} />
+                    <CampaignTable className="flex-1" campaigns={asRows} onAdd={toCampaigns} />
                 </div>
             )}
         </SponsorShell>

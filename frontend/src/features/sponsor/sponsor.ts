@@ -1,3 +1,4 @@
+import { tr } from "@/shared/i18n/tr";
 import { api } from "@/shared/lib/api";
 import type { Campaign as InfluencerCampaign, Dashboard as InfluencerDashboard, Platform } from "@/features/influencer/influencer";
 
@@ -113,20 +114,21 @@ export const createCampaign = (input: CampaignInput) => api<SponsorCampaign>("po
 export const publishCampaign = (id: string) => api<SponsorCampaign>("post", `/sponsor/campaigns/${id}/publish`);
 export const cancelCampaign = (id: string) => api<SponsorCampaign>("post", `/sponsor/campaigns/${id}/cancel`, {});
 
+// Etichetele sunt getter-e, ca să urmeze limba aleasă (se citesc la fiecare randare)
 export const CAMPAIGN_STATUS_LABEL: Record<CampaignStatus, string> = {
-    DRAFT: "Ciornă",
-    ACTIVE: "Activă",
-    COMPLETED: "Încheiată",
-    CANCELLED: "Anulată",
+    get DRAFT() { return tr("Ciornă", "Draft"); },
+    get ACTIVE() { return tr("Activă", "Active"); },
+    get COMPLETED() { return tr("Încheiată", "Completed"); },
+    get CANCELLED() { return tr("Anulată", "Cancelled"); },
 };
 
 export const INVITATION_LABEL: Record<InvitationStatus, string> = {
-    DRAFT: "Neinvitat",
-    INVITED: "Așteaptă răspuns",
-    ACCEPTED: "A acceptat",
-    DECLINED: "A refuzat",
-    EXPIRED: "Invitație expirată",
-    REVOKED: "Invitație retrasă",
+    get DRAFT() { return tr("Neinvitat", "Not invited"); },
+    get INVITED() { return tr("Așteaptă răspuns", "Awaiting reply"); },
+    get ACCEPTED() { return tr("A acceptat", "Accepted"); },
+    get DECLINED() { return tr("A refuzat", "Declined"); },
+    get EXPIRED() { return tr("Invitație expirată", "Invitation expired"); },
+    get REVOKED() { return tr("Invitație retrasă", "Invitation withdrawn"); },
 };
 
 // Dashboard-ul brandului e deocamdată o copie a celui de influencer: aceleași componente, cu datele brandului
@@ -141,7 +143,7 @@ export function asInfluencerCampaigns(campaigns: SponsorCampaign[]): InfluencerC
                 id: c.id,
                 title: c.title,
                 status: c.status,
-                brandName: working.map(d => d.creatorName).filter(Boolean).join(", ") || "Fără influenceri acceptați",
+                brandName: working.map(d => d.creatorName).filter(Boolean).join(", ") || tr("Fără influenceri acceptați", "No accepted influencers"),
                 deliverables: [
                     {
                         deadline: c.endsAt ?? lastDeadline ?? c.createdAt,
@@ -158,6 +160,6 @@ export function scoreHistory(dashboard: SponsorDashboard, campaigns: SponsorCamp
     const titles = new Map(campaigns.map(c => [c.id, c.title]));
     return dashboard.recentReports
         .filter(r => r.score != null)
-        .map(r => ({ campaignId: r.campaignId, title: titles.get(r.campaignId) ?? "Campanie", score: r.score!, at: r.createdAt }))
+        .map(r => ({ campaignId: r.campaignId, title: titles.get(r.campaignId) ?? tr("Campanie", "Campaign"), score: r.score!, at: r.createdAt }))
         .sort((a, b) => a.at.localeCompare(b.at));
 }

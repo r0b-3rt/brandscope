@@ -1,3 +1,5 @@
+import { useI18n } from "@/shared/i18n/LanguageContext";
+import { tr } from "@/shared/i18n/tr";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -16,17 +18,17 @@ import ClipReview from "./ClipReview";
 // Un clip din contract (o platformă, un loc). Arată starea și pasul următor, diferit pentru influencer și brand:
 // urcare → verificare AI → trimis la brand → aprobat sau cu modificări cerute → postat (link) → rapoarte.
 
-const STEP: Record<string, { label: string; cls: string }> = {
-    EMPTY: { label: "De urcat", cls: "border border-dashed border-paper/30 text-paper/70" },
-    UPLOADED: { label: "Se verifică", cls: "bg-paper/10" },
-    ANALYZING: { label: "Se verifică", cls: "bg-paper/10" },
-    ANALYZED: { label: "Verificat de AI", cls: "bg-paper/10" },
-    ANALYSIS_FAILED: { label: "Verificare manuală", cls: "bg-paper/10" },
-    SENT: { label: "La brand", cls: "bg-paper text-midnight" },
-    CHANGES_REQUESTED: { label: "Modificări cerute", cls: "bg-red-500/15 text-red-300" },
-    APPROVED: { label: "Aprobat", cls: "bg-accent/15 text-accent" },
-    POSTED: { label: "Postat", cls: "bg-accent text-midnight" },
-};
+const steps = (): Record<string, { label: string; cls: string }> => ({
+    EMPTY: { label: tr("De urcat", "To upload"), cls: "border border-dashed border-paper/30 text-paper/70" },
+    UPLOADED: { label: tr("Se verifică", "Being checked"), cls: "bg-paper/10" },
+    ANALYZING: { label: tr("Se verifică", "Being checked"), cls: "bg-paper/10" },
+    ANALYZED: { label: tr("Verificat de AI", "Checked by AI"), cls: "bg-paper/10" },
+    ANALYSIS_FAILED: { label: tr("Verificare manuală", "Manual check"), cls: "bg-paper/10" },
+    SENT: { label: tr("La brand", "With the brand"), cls: "bg-paper text-midnight" },
+    CHANGES_REQUESTED: { label: tr("Modificări cerute", "Changes requested"), cls: "bg-red-500/15 text-red-300" },
+    APPROVED: { label: tr("Aprobat", "Approved"), cls: "bg-accent/15 text-accent" },
+    POSTED: { label: tr("Postat", "Posted"), cls: "bg-accent text-midnight" },
+});
 
 const btn = "h-10 rounded-full px-5 text-sm font-semibold transition-opacity disabled:opacity-50";
 const primary = `${btn} bg-accent text-midnight hover:opacity-90`;
@@ -38,6 +40,7 @@ function Note({ children, tone = "neutral" }: { children: ReactNode; tone?: "neu
 }
 
 function UploadBox({ campaignId, platform, slotNumber, label, onUploaded }: { campaignId: string; platform: Platform; slotNumber: number; label: string; onUploaded: (s: Submission) => void }) {
+    useI18n();
     const input = useRef<HTMLInputElement>(null);
     const [progress, setProgress] = useState<number | null>(null);
     const [error, setError] = useState("");
@@ -74,7 +77,7 @@ function UploadBox({ campaignId, platform, slotNumber, label, onUploaded }: { ca
             <input ref={input} type="file" accept="video/mp4,video/quicktime,.mp4,.mov" className="hidden" onChange={e => void upload(e.target.files?.[0])} />
             {progress !== null ? (
                 <div className="flex w-full max-w-xs flex-col gap-2">
-                    <p className="text-sm font-medium">Se urcă clipul… {Math.round(progress * 100)}%</p>
+                    <p className="text-sm font-medium">{tr("Se urcă clipul…", "Uploading the clip…")} {Math.round(progress * 100)}%</p>
                     <div className="h-2 overflow-hidden rounded-full bg-paper/10">
                         <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${progress * 100}%` }} />
                     </div>
@@ -82,9 +85,9 @@ function UploadBox({ campaignId, platform, slotNumber, label, onUploaded }: { ca
             ) : (
                 <>
                     <p className="text-sm font-semibold">{label}</p>
-                    <p className="text-xs text-paper/50">Trage fișierul aici sau alege-l. MP4 sau MOV, maximum 3 minute și 200 MB. AI-ul îl verifică față de cerințele din contract.</p>
+                    <p className="text-xs text-paper/50">{tr("Trage fișierul aici sau alege-l. MP4 sau MOV, maximum 3 minute și 200 MB. AI-ul îl verifică față de cerințele din contract.", "Drag the file here or choose it. MP4 or MOV, up to 3 minutes and 200 MB. The AI checks it against the requirements in the agreement.")}</p>
                     <button type="button" onClick={() => input.current?.click()} className={primary}>
-                        Alege clipul
+                        {tr("Alege clipul", "Choose the clip")}
                     </button>
                 </>
             )}
@@ -97,13 +100,14 @@ function UploadBox({ campaignId, platform, slotNumber, label, onUploaded }: { ca
 let dataModeCache: Promise<string> | null = null;
 const dataMode = () => (dataModeCache ??= getDataMode().catch(() => "live"));
 
-const HORIZONS: { value: Horizon; label: string; hint: string }[] = [
-    { value: "24H", label: "La 24 de ore", hint: "Cum arată postarea după o zi" },
-    { value: "7D", label: "La 7 zile", hint: "Raportul final, după o săptămână" },
-    { value: "NOW", label: "Acum", hint: "Cifrele de până acum. Dacă postarea e de câteva minute, sunt aproape 0." },
+const horizons = (): { value: Horizon; label: string; hint: string }[] => [
+    { value: "24H", label: tr("La 24 de ore", "At 24 hours"), hint: tr("Cum arată postarea după o zi", "How the post looks after one day") },
+    { value: "7D", label: tr("La 7 zile", "At 7 days"), hint: tr("Raportul final, după o săptămână", "The final report, after one week") },
+    { value: "NOW", label: tr("Acum", "Now"), hint: tr("Cifrele de până acum. Dacă postarea e de câteva minute, sunt aproape 0.", "The figures so far. If the post is only a few minutes old, they are close to 0.") },
 ];
 
 function Reports({ role, reports, campaignId, submissionId, onCreated }: { role: Role; reports: ReportSummary[]; campaignId: string; submissionId: string; onCreated: () => void }) {
+    useI18n();
     const navigate = useNavigate();
     const [busy, setBusy] = useState<Horizon | null>(null);
     const [open, setOpen] = useState(false);
@@ -130,7 +134,7 @@ function Reports({ role, reports, campaignId, submissionId, onCreated }: { role:
     return (
         <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-semibold">Rapoarte</p>
+                <p className="text-sm font-semibold">{tr("Rapoarte", "Reports")}</p>
                 {role === "BRAND" && (
                     <button
                         type="button"
@@ -139,15 +143,15 @@ function Reports({ role, reports, campaignId, submissionId, onCreated }: { role:
                         onClick={() => setOpen(v => !v)}
                         className={primary}
                     >
-                        {busy ? "Se generează…" : "Generează raport"}
+                        {busy ? tr("Se generează…", "Generating…") : tr("Generează raport", "Generate report")}
                     </button>
                 )}
             </div>
             {role === "BRAND" && open && (
                 <div className="flex flex-col gap-3 rounded-2xl border border-paper/15 p-4">
-                    <p className="text-sm font-semibold">Pentru ce moment vrei raportul?</p>
+                    <p className="text-sm font-semibold">{tr("Pentru ce moment vrei raportul?", "For which moment do you want the report?")}</p>
                     <div className="grid gap-2 sm:grid-cols-3">
-                        {HORIZONS.map(h => (
+                        {horizons().map(h => (
                             <button
                                 key={h.value}
                                 type="button"
@@ -155,16 +159,16 @@ function Reports({ role, reports, campaignId, submissionId, onCreated }: { role:
                                 onClick={() => void create(h.value)}
                                 className="flex flex-col items-start gap-1 rounded-2xl border border-paper/20 px-4 py-3 text-left transition-colors hover:border-accent hover:bg-accent/5 disabled:opacity-50"
                             >
-                                <span className="text-base font-semibold">{busy === h.value ? "Se generează…" : h.label}</span>
+                                <span className="text-base font-semibold">{busy === h.value ? tr("Se generează…", "Generating…") : h.label}</span>
                                 <span className="text-xs text-paper/60">{h.hint}</span>
                             </button>
                         ))}
                     </div>
-                    {demo && <p className="text-xs text-paper/50">Contul nu e conectat la platformă, așa că cifrele vin din scenariul simulat al acestei postări.</p>}
+                    {demo && <p className="text-xs text-paper/50">{tr("Contul nu e conectat la platformă, așa că cifrele vin din scenariul simulat al acestei postări.", "The account is not connected to the platform, so the figures come from this post's simulated scenario.")}</p>}
                 </div>
             )}
             {reports.length === 0 ? (
-                <p className="text-sm text-paper/50">Rapoartele apar automat la 24 de ore și la 7 zile după postare.</p>
+                <p className="text-sm text-paper/50">{tr("Rapoartele apar automat la 24 de ore și la 7 zile după postare.", "Reports appear automatically at 24 hours and at 7 days after posting.")}</p>
             ) : (
                 <ul className="flex flex-col divide-y divide-paper/10">
                     {reports.map(r => (
@@ -183,18 +187,18 @@ function Reports({ role, reports, campaignId, submissionId, onCreated }: { role:
                                 <p className="text-xs text-paper/50">
                                     {r.status === "READY"
                                         ? [
-                                              r.highlights?.views != null && `${formatNumber(r.highlights.views)} vizualizări`,
-                                              r.highlights?.engagementRate != null && `engagement ${(r.highlights.engagementRate * 100).toFixed(1).replace(".", ",")}%`,
-                                              r.highlights?.adsLabel && `${r.highlights.adsLabel} față de reclame`,
-                                              r.highlights?.source && r.highlights.source !== "REAL" && !r.highlights.scenario && "date de exemplu",
+                                              r.highlights?.views != null && `${formatNumber(r.highlights.views)} ${tr("vizualizări", "views")}`,
+                                              r.highlights?.engagementRate != null && `engagement ${(r.highlights.engagementRate * 100).toFixed(1).replace(".", tr(",", "."))}%`,
+                                              r.highlights?.adsLabel && `${r.highlights.adsLabel} ${tr("față de reclame", "versus ads")}`,
+                                              r.highlights?.source && r.highlights.source !== "REAL" && !r.highlights.scenario && tr("date de exemplu", "sample data"),
                                           ]
                                               .filter(Boolean)
                                               .join(" · ")
                                         : r.status === "FAILED"
-                                          ? (r.error ?? "Raportul nu a putut fi generat.")
+                                          ? (r.error ?? tr("Raportul nu a putut fi generat.", "The report could not be generated."))
                                           : r.scheduledFor && new Date(r.scheduledFor) > new Date()
-                                            ? `Programat pe ${formatDayLong(r.scheduledFor)}`
-                                            : "Se generează…"}
+                                            ? tr(`Programat pe ${formatDayLong(r.scheduledFor)}`, `Scheduled for ${formatDayLong(r.scheduledFor)}`)
+                                            : tr("Se generează…", "Generating…")}
                                 </p>
                             </div>
                             <div className="flex items-center gap-3">
@@ -206,7 +210,7 @@ function Reports({ role, reports, campaignId, submissionId, onCreated }: { role:
                                 )}
                                 {r.status === "READY" && (
                                     <Link to={`/cont/rapoarte/${r.id}`} className="rounded-full bg-accent px-3 py-1.5 text-xs font-semibold text-midnight hover:opacity-90">
-                                        Vezi raportul
+                                        {tr("Vezi raportul", "View the report")}
                                     </Link>
                                 )}
                                 {role === "BRAND" && r.status === "READY" && (
@@ -234,6 +238,8 @@ export default function SlotCard({ role, campaign, platform, slotNumber, videoId
     reports: ReportSummary[];
     onChanged: () => void;
 }) {
+    useI18n();
+    const STEP = steps();
     const [submission, setSubmission] = useState<Submission | null>(null);
     const [loading, setLoading] = useState(!!videoId);
     const [busy, setBusy] = useState(false);
@@ -305,11 +311,11 @@ export default function SlotCard({ role, campaign, platform, slotNumber, videoId
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <p className="text-base font-semibold">
-                        {PLATFORM_LABEL[platform]} · clipul {slotNumber}
+                        {PLATFORM_LABEL[platform]} · {tr("clipul", "clip")} {slotNumber}
                     </p>
                     <p className="text-xs text-paper/50">
                         {creatorName ? `${creatorName} · ` : ""}
-                        {submission ? `versiunea ${submission.version}` : "încă nimic urcat"}
+                        {submission ? tr(`versiunea ${submission.version}`, `version ${submission.version}`) : tr("încă nimic urcat", "nothing uploaded yet")}
                     </p>
                 </div>
                 <span className={`rounded-full px-3 py-1 text-xs font-semibold ${step.cls}`}>{step.label}</span>
@@ -321,18 +327,18 @@ export default function SlotCard({ role, campaign, platform, slotNumber, videoId
             {!loading && !submission &&
                 (role === "CREATOR" ? (
                     active ? (
-                        <UploadBox campaignId={campaign.id} platform={platform} slotNumber={slotNumber} label="Urcă clipul pentru verificare" onUploaded={uploaded} />
+                        <UploadBox campaignId={campaign.id} platform={platform} slotNumber={slotNumber} label={tr("Urcă clipul pentru verificare", "Upload the clip for checking")} onUploaded={uploaded} />
                     ) : (
-                        <Note>Campania nu mai este activă.</Note>
+                        <Note>{tr("Campania nu mai este activă.", "The campaign is no longer active.")}</Note>
                     )
                 ) : (
-                    <Note>{creatorName ?? "Creatorul"} nu a trimis încă acest clip.</Note>
+                    <Note>{tr(`${creatorName ?? "Creatorul"} nu a trimis încă acest clip.`, `${creatorName ?? "The creator"} has not sent this clip yet.`)}</Note>
                 ))}
 
             {submission && ["UPLOADED", "ANALYZING"].includes(status) && (
                 <Note>
                     <span className="inline-flex items-center gap-2">
-                        <span className="size-2 animate-ping rounded-full bg-accent" /> AI-ul verifică clipul față de cerințele din contract. Durează de obicei sub un minut.
+                        <span className="size-2 animate-ping rounded-full bg-accent" /> {tr("AI-ul verifică clipul față de cerințele din contract. Durează de obicei sub un minut.", "The AI is checking the clip against the requirements in the agreement. It usually takes under a minute.")}
                     </span>
                 </Note>
             )}
@@ -341,7 +347,7 @@ export default function SlotCard({ role, campaign, platform, slotNumber, videoId
                 <>
                     {submission.sponsorDecision && status !== "POSTED" && (
                         <Note tone={submission.sponsorDecision.decision === "APPROVED" ? "ok" : "warn"}>
-                            <strong>{submission.sponsorDecision.decision === "APPROVED" ? "Brandul a aprobat clipul." : "Brandul cere modificări:"}</strong>{" "}
+                            <strong>{submission.sponsorDecision.decision === "APPROVED" ? tr("Brandul a aprobat clipul.", "The brand approved the clip.") : tr("Brandul cere modificări:", "The brand requests changes:")}</strong>{" "}
                             {submission.sponsorDecision.message}
                         </Note>
                     )}
@@ -355,16 +361,16 @@ export default function SlotCard({ role, campaign, platform, slotNumber, videoId
                     {(status === "ANALYZED" || status === "ANALYSIS_FAILED") && (
                         <div className="flex flex-wrap justify-end gap-3">
                             <button type="button" disabled={busy} onClick={() => setReupload(v => !v)} className={secondary}>
-                                Urcă altă versiune
+                                {tr("Urcă altă versiune", "Upload another version")}
                             </button>
                             <button type="button" disabled={busy} onClick={() => void run(() => sendClip(submission.id))} className={primary}>
-                                {busy ? "Se trimite…" : "Trimite la brand"}
+                                {busy ? tr("Se trimite…", "Sending…") : tr("Trimite la brand", "Send to the brand")}
                             </button>
                         </div>
                     )}
-                    {status === "SENT" && <Note>Clipul e la {campaign.brandName}. Primești răspunsul aici și pe email.</Note>}
+                    {status === "SENT" && <Note>{tr(`Clipul e la ${campaign.brandName}. Primești răspunsul aici și pe email.`, `The clip is with ${campaign.brandName}. You will get the reply here and by email.`)}</Note>}
                     {(status === "CHANGES_REQUESTED" || reupload) && (
-                        <UploadBox campaignId={campaign.id} platform={platform} slotNumber={slotNumber} label={`Urcă versiunea ${submission.version + 1}`} onUploaded={uploaded} />
+                        <UploadBox campaignId={campaign.id} platform={platform} slotNumber={slotNumber} label={tr(`Urcă versiunea ${submission.version + 1}`, `Upload version ${submission.version + 1}`)} onUploaded={uploaded} />
                     )}
                     {status === "APPROVED" && (
                         <form
@@ -374,7 +380,7 @@ export default function SlotCard({ role, campaign, platform, slotNumber, videoId
                                 void run(() => markPosted(submission.id, link.trim()));
                             }}
                         >
-                            <p className="text-sm font-semibold">Ai postat? Pune linkul {PLATFORM_LABEL[platform]}:</p>
+                            <p className="text-sm font-semibold">{tr("Ai postat? Pune linkul", "Posted it? Add the")} {PLATFORM_LABEL[platform]}{tr(":", " link:")}</p>
                             <div className="flex flex-wrap gap-2">
                                 <input
                                     value={link}
@@ -382,14 +388,14 @@ export default function SlotCard({ role, campaign, platform, slotNumber, videoId
                                     type="url"
                                     required
                                     placeholder={platform === "TIKTOK" ? "https://www.tiktok.com/@contul-tau/video/…" : "https://…"}
-                                    aria-label="Linkul postării"
+                                    aria-label={tr("Linkul postării", "Link to the post")}
                                     className="h-10 min-w-0 flex-1 rounded-full border border-paper/20 bg-paper/5 px-4 text-sm outline-none focus:border-accent"
                                 />
                                 <button type="submit" disabled={busy || !link.trim()} className={primary}>
-                                    {busy ? "Se salvează…" : "Am postat"}
+                                    {busy ? tr("Se salvează…", "Saving…") : tr("Am postat", "I posted it")}
                                 </button>
                             </div>
-                            {campaign.discountCode && <p className="text-xs text-paper/50">Nu uita codul {campaign.discountCode} și linkul tău scurt în descriere.</p>}
+                            {campaign.discountCode && <p className="text-xs text-paper/50">{tr(`Nu uita codul ${campaign.discountCode} și linkul tău scurt în descriere.`, `Don't forget the code ${campaign.discountCode} and your short link in the description.`)}</p>}
                         </form>
                     )}
                 </>
@@ -398,7 +404,7 @@ export default function SlotCard({ role, campaign, platform, slotNumber, videoId
             {submission && role === "BRAND" && status === "SENT" && active && (
                 <div className="flex flex-col gap-2 border-t border-paper/10 pt-4">
                     <label htmlFor={`msg-${submission.id}`} className="text-sm font-semibold">
-                        Mesaj pentru {creatorName ?? "creator"}
+                        {tr(`Mesaj pentru ${creatorName ?? "creator"}`, `Message for ${creatorName ?? "the creator"}`)}
                     </label>
                     <textarea
                         id={`msg-${submission.id}`}
@@ -406,19 +412,19 @@ export default function SlotCard({ role, campaign, platform, slotNumber, videoId
                         onChange={e => setMessage(e.target.value)}
                         rows={3}
                         maxLength={4000}
-                        placeholder="Obligatoriu dacă ceri modificări; opțional la aprobare."
+                        placeholder={tr("Obligatoriu dacă ceri modificări; opțional la aprobare.", "Required if you request changes; optional when approving.")}
                         className="w-full rounded-2xl border border-paper/20 bg-paper/5 px-4 py-3 text-sm outline-none focus:border-accent"
                     />
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <button type="button" disabled={busy} onClick={() => void writeWithAi()} className="text-sm font-medium text-paper/60 underline decoration-dotted underline-offset-4 hover:text-paper">
-                            ✦ Scrie feedbackul cu AI
+                            ✦ {tr("Scrie feedbackul cu AI", "Write the feedback with AI")}
                         </button>
                         <div className="flex flex-wrap gap-3">
                             <button type="button" disabled={busy || !message.trim()} onClick={() => void run(() => requestChanges(submission.id, message.trim()))} className={secondary}>
-                                Cere modificări
+                                {tr("Cere modificări", "Request changes")}
                             </button>
                             <button type="button" disabled={busy} onClick={() => void run(() => approveClip(submission.id, message.trim()))} className={primary}>
-                                Aprobă clipul
+                                {tr("Aprobă clipul", "Approve the clip")}
                             </button>
                         </div>
                     </div>
@@ -426,28 +432,28 @@ export default function SlotCard({ role, campaign, platform, slotNumber, videoId
             )}
             {submission && role === "BRAND" && status === "APPROVED" && (
                 <>
-                    <Note tone="ok">Aprobat. {creatorName ?? "Creatorul"} îl postează și pune linkul aici.</Note>
+                    <Note tone="ok">{tr(`Aprobat. ${creatorName ?? "Creatorul"} îl postează și pune linkul aici.`, `Approved. ${creatorName ?? "The creator"} posts it and adds the link here.`)}</Note>
                     <div className="flex flex-col gap-2">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                            <p className="text-sm font-semibold">Rapoarte</p>
-                            <button type="button" disabled className={primary} title="Raportul măsoară postarea, deci are nevoie de linkul ei">
-                                Generează raport
+                            <p className="text-sm font-semibold">{tr("Rapoarte", "Reports")}</p>
+                            <button type="button" disabled className={primary} title={tr("Raportul măsoară postarea, deci are nevoie de linkul ei", "The report measures the post, so it needs its link")}>
+                                {tr("Generează raport", "Generate report")}
                             </button>
                         </div>
                         <p className="text-xs text-paper/50">
-                            Butonul se activează după ce {creatorName ?? "creatorul"} apasă „Am postat” în contul lui și pune linkul postării. Apoi alegi raportul la 24 de ore sau la 7 zile.
+                            {tr(`Butonul se activează după ce ${creatorName ?? "creatorul"} apasă „Am postat” în contul lui și pune linkul postării. Apoi alegi raportul la 24 de ore sau la 7 zile.`, `The button is enabled once ${creatorName ?? "the creator"} presses “I posted it” in their account and adds the post link. Then you choose the report at 24 hours or at 7 days.`)}
                         </p>
                     </div>
                 </>
             )}
-            {submission && role === "BRAND" && status === "CHANGES_REQUESTED" && <Note>Ai cerut modificări. Aștepți versiunea {submission.version + 1}.</Note>}
+            {submission && role === "BRAND" && status === "CHANGES_REQUESTED" && <Note>{tr(`Ai cerut modificări. Aștepți versiunea ${submission.version + 1}.`, `You requested changes. You are waiting for version ${submission.version + 1}.`)}</Note>}
 
             {posted && (
                 <div className="flex flex-col gap-4">
                     <Note tone="ok">
-                        Postat pe {formatDayLong(posted.postedAt)} ·{" "}
+                        {tr("Postat pe", "Posted on")} {formatDayLong(posted.postedAt)} ·{" "}
                         <a href={posted.url} target="_blank" rel="noreferrer" className="font-semibold underline underline-offset-4">
-                            deschide postarea
+                            {tr("deschide postarea", "open the post")}
                         </a>
                     </Note>
                     <Reports role={role} reports={mine} campaignId={campaign.id} submissionId={submission!.id} onCreated={onChanged} />
