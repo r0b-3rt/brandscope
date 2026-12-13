@@ -8,6 +8,8 @@ import FullDashboardSkeleton from "@/shared/layout/DashboardSkeleton";
 import CampaignWorkspacePage from "@/features/campaigns/pages/CampaignWorkspacePage";
 import ReportPage from "@/features/campaigns/pages/ReportPage";
 import CollaborationPage from "@/features/campaigns/pages/CollaborationPage";
+import FestivalCampaignsPage from "@/features/festival/pages/FestivalCampaignsPage";
+import FestivalDashboardPage from "@/features/festival/pages/FestivalDashboardPage";
 import InfluencerCampaignsPage from "@/features/influencer/pages/InfluencerCampaignsPage";
 import InfluencerDashboardPage from "@/features/influencer/pages/InfluencerDashboardPage";
 import SponsorCampaignsPage from "@/features/sponsor/pages/SponsorCampaignsPage";
@@ -31,6 +33,9 @@ export default function AccountPage({ section = "dashboard" }: { section?: "dash
     if (user.organization.type === "CREATOR") return section === "campaigns" ? <InfluencerCampaignsPage /> : <InfluencerDashboardPage />;
     // brandurile au dashboard și tab-ul de campanii (oferte)
     if (user.organization.type === "BRAND") return section === "campaigns" ? <SponsorCampaignsPage /> : <SponsorDashboardPage />;
+
+    // festivalul: dashboard-ul (branduri, influenceri, trafic) și tab-ul de campanii
+    if (user.organization.type === "FESTIVAL") return section === "campaigns" ? <FestivalCampaignsPage /> : section === "dashboard" ? <FestivalDashboardPage /> : <Navigate to="/" replace />;
 
     const rows: [string, string][] = [
         [t.account.rows.type, t.account.orgLabels[user.organization.type]],
