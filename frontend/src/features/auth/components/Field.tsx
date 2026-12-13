@@ -40,15 +40,30 @@ export default function Field({ label, name, value, onChange, type = "text", err
                     onChange={e => onChange(e.target.value)}
                     className={`h-14 w-full rounded-xl border bg-transparent px-4 text-base text-paper outline-none transition-colors placeholder:text-paper/30 focus:border-accent ${
                         error ? "border-red-400/70" : "border-paper/20"
-                    } ${isPassword ? "pr-24" : ""}`}
+                    } ${isPassword ? "pr-14" : ""}`}
                 />
                 {isPassword && (
                     <button
                         type="button"
                         onClick={() => setShown(s => !s)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-xs font-medium uppercase tracking-widest text-paper/60 transition-colors hover:text-paper"
+                        aria-label={shown ? t.auth.hide : t.auth.show}
+                        aria-pressed={shown}
+                        className="absolute right-2 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-lg text-paper/60 transition-colors hover:text-paper"
                     >
-                        {shown ? t.auth.hide : t.auth.show}
+                        {/* ochi deschis = parola se vede; ochi închis = parola e ascunsă */}
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            {shown ? (
+                                <>
+                                    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z" />
+                                    <circle cx="12" cy="12" r="3" />
+                                </>
+                            ) : (
+                                <>
+                                    <path d="M3 9c2 3.2 5.2 5 9 5s7-1.8 9-5" />
+                                    <path d="M12 14v3M7.6 13l-1.6 2.6M16.4 13l1.6 2.6" />
+                                </>
+                            )}
+                        </svg>
                     </button>
                 )}
                 {popHint && (
