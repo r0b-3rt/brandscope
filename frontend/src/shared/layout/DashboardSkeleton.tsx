@@ -64,13 +64,11 @@ export function MainSkeleton() {
                             <div key={i} className="mx-auto size-9 rounded-full bg-paper/[0.07]" />
                         ))}
                     </div>
-                    <div className="flex flex-col gap-2 border-t border-paper/10 pt-4">
+                    <div className="flex h-[112px] flex-col gap-2 border-t border-paper/10 pt-4">
                         <div className="flex h-4 items-center">
                             <div className={`${bar} h-2.5 w-36`} />
                         </div>
-                        <div className="flex h-5 items-center">
-                            <div className={`${bar} h-3 w-48`} />
-                        </div>
+                        <div className={`${bar} h-12 w-full rounded-2xl`} />
                     </div>
                 </div>
             </div>

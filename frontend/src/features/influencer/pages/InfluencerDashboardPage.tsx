@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { FRAME_MIN } from "@/shared/layout/frame";
-import IconRail from "@/shared/layout/IconRail";
+import SponsorShell from "@/shared/layout/SponsorShell";
 import AddCampaignModal from "@/features/influencer/components/AddCampaignModal";
 import CampaignTable from "@/features/dashboard/CampaignTable";
 import Card, { CardLabel } from "@/shared/components/Card";
@@ -9,9 +7,8 @@ import FullDashboardSkeleton from "@/shared/layout/DashboardSkeleton";
 import DeadlineCalendar from "@/features/dashboard/DeadlineCalendar";
 import ScoreChart from "@/features/dashboard/ScoreChart";
 import { useI18n } from "@/shared/i18n/LanguageContext";
-import LanguageToggle from "@/shared/i18n/LanguageToggle";
 import { useAuth } from "@/features/auth/AuthContext";
-import { formatDayLong, formatMoney, formatNumber, formatScore } from "@/shared/lib/format";
+import { formatMoney, formatNumber, formatScore } from "@/shared/lib/format";
 import { PLATFORM_LABEL, campaignProgress, getCampaigns, getDashboard } from "@/features/influencer/influencer";
 import type { Campaign, Dashboard } from "@/features/influencer/influencer";
 
@@ -19,8 +16,7 @@ const MIN_SKELETON_MS = 700;
 
 // Dashboard-ul influencerului: câștiguri, campanii active, scor, graficul scorului, calendarul termenelor, lista campaniilor.
 export default function InfluencerDashboardPage() {
-    const { user, signOut } = useAuth();
-    const navigate = useNavigate();
+    const { user } = useAuth();
     const { t, apiError } = useI18n();
     const name = user!.organization.name;
 
@@ -42,46 +38,15 @@ export default function InfluencerDashboardPage() {
         void load();
     }, [load]);
 
-    const onSignOut = async () => {
-        await signOut();
-        navigate("/", { replace: true });
-    };
-
     const active = data?.campaigns.filter(c => c.status === "ACTIVE") ?? [];
     const toDeliver = active.reduce((sum, c) => sum + campaignProgress(c).remaining, 0);
 
     // până sosesc datele, tot ecranul e schelet (și bara din stânga), ca totul să apară deodată
-    if (!data && !error) return <FullDashboardSkeleton withHeader />;
+    if (!data && !error) return <FullDashboardSkeleton />;
 
     return (
-        <div className="fade-in flex min-h-svh items-center justify-center font-sans text-paper">
-          <div className="w-full max-w-[96rem] p-3 sm:p-5">
-            <div className={`grid gap-6 lg:grid-cols-[4.5rem_1fr] ${FRAME_MIN}`}>
-                {/* bara verticală din stânga (pe mobil dispare, iar „Ieși” apare în antet) */}
-                <IconRail name={name} role={t.dash.influencerRole} onSignOut={onSignOut} />
-
-                <main className="flex min-w-0 flex-col gap-5">
-                    <header className="flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                            <h1 className="font-heading text-3xl font-extrabold tracking-tight">{t.dash.title}</h1>
-                            <p className="text-sm text-paper/60">{t.dash.influencerGreeting(name)}</p>
-                        </div>
-                        <div className="flex items-center gap-3">
-                            <LanguageToggle className="text-sm lg:hidden" />
-                            <span className="hidden rounded-full border border-paper/20 px-4 py-2.5 text-sm font-medium sm:inline">{formatDayLong(new Date())}</span>
-                            <button
-                                type="button"
-                                onClick={() => setAdding(true)}
-                                className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-5 text-sm font-semibold text-midnight transition-opacity hover:opacity-90"
-                            >
-                                <span aria-hidden="true" className="text-lg leading-none">+</span> {t.dash.addCampaign}
-                            </button>
-                            <button type="button" onClick={onSignOut} className="rounded-full border border-paper/20 px-4 py-2.5 text-sm font-medium lg:hidden">
-                                {t.dash.out}
-                            </button>
-                        </div>
-                    </header>
-
+        <>
+            <SponsorShell hideHeader title={t.dash.title} subtitle={t.dash.influencerGreeting(name)} roleLabel={t.dash.influencerRole}>
                     {error && (
                         <Card className="flex items-center justify-between gap-4">
                             <p role="alert" className="text-sm text-red-300">
@@ -155,11 +120,9 @@ export default function InfluencerDashboardPage() {
                             <CampaignTable className="flex-1" campaigns={data.campaigns} onAdd={() => setAdding(true)} />
                         </div>
                     )}
-                </main>
-            </div>
-          </div>
+            </SponsorShell>
 
             {adding && <AddCampaignModal email={user!.user.email} onClose={() => setAdding(false)} />}
-        </div>
+        </>
     );
 }
