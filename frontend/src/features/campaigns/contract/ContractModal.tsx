@@ -1,3 +1,5 @@
+import { useI18n } from "@/shared/i18n/LanguageContext";
+import { tr } from "@/shared/i18n/tr";
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import type { CampaignDetail } from "@/features/sponsor/sponsor";
@@ -11,6 +13,7 @@ export default function ContractModal({ campaign, viewer, onClose, top, actions 
     top: ReactNode;
     actions?: ReactNode;
 }) {
+    useI18n();
     const closeRef = useRef<HTMLButtonElement>(null);
     useEffect(() => {
         closeRef.current?.focus();
@@ -23,7 +26,7 @@ export default function ContractModal({ campaign, viewer, onClose, top, actions 
         <div className="fixed inset-0 z-50 flex flex-col bg-midnight/85 backdrop-blur-sm" onMouseDown={e => e.target === e.currentTarget && onClose()}>
             <div className="flex items-center justify-between gap-4 px-4 py-3 text-paper sm:px-6">
                 <div className="min-w-0 text-sm text-paper/70">{top}</div>
-                <button ref={closeRef} type="button" onClick={onClose} aria-label="Închide" className="grid size-9 shrink-0 place-items-center rounded-full text-lg transition-colors hover:bg-paper/10">
+                <button ref={closeRef} type="button" onClick={onClose} aria-label={tr("Închide", "Close")} className="grid size-9 shrink-0 place-items-center rounded-full text-lg transition-colors hover:bg-paper/10">
                     ✕
                 </button>
             </div>

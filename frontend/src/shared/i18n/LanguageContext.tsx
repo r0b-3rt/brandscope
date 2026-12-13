@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ApiError } from "@/shared/lib/api";
 import { setFormatLocale } from "@/shared/lib/format";
+import { setTrLang } from "./tr";
 import { en } from "./en";
 import { ro } from "./ro";
 import type { Dict } from "./ro";
@@ -24,7 +25,8 @@ const Ctx = createContext<I18n | null>(null);
 export function LanguageProvider({ children }: { children: ReactNode }) {
     const [lang, setLangState] = useState<Lang>(initialLang);
     const t = DICTS[lang];
-    setFormatLocale(t.locale); // înainte de randare: formatările de dată și număr folosesc limba curentă
+    setFormatLocale(t.locale);
+    setTrLang(lang); // înainte de randare: formatările de dată și număr folosesc limba curentă
 
     useEffect(() => {
         document.documentElement.lang = lang;

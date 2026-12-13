@@ -1,3 +1,5 @@
+import { useI18n } from "@/shared/i18n/LanguageContext";
+import { tr } from "@/shared/i18n/tr";
 import type { ReactNode } from "react";
 import { formatDayLong } from "@/shared/lib/format";
 
@@ -6,15 +8,16 @@ import { formatDayLong } from "@/shared/lib/format";
 // și îl semnează influencerul (ContractView), ca ambele părți să vadă exact același document.
 
 export const REQUIREMENT_LABEL: Record<string, string> = {
-    SPOKEN: "de spus în clip",
-    VISUAL: "de arătat în clip",
-    ON_SCREEN_TEXT: "text pe ecran",
-    DISCOUNT_CODE: "cod de reducere",
-    HASHTAG: "hashtag",
-    OTHER: "altceva",
+    get SPOKEN() { return tr("de spus în clip", "to say in the clip"); },
+    get VISUAL() { return tr("de arătat în clip", "to show in the clip"); },
+    get ON_SCREEN_TEXT() { return tr("text pe ecran", "on-screen text"); },
+    get DISCOUNT_CODE() { return tr("cod de reducere", "discount code"); },
+    get HASHTAG() { return tr("hashtag", "hashtag"); },
+    get OTHER() { return tr("altceva", "other"); },
 };
 
 export function ContractSheet({ id, number, date, children }: { id: string; number?: string; date: Date | string; children: ReactNode }) {
+    useI18n();
     return (
         <article
             role="dialog"
@@ -27,11 +30,11 @@ export function ContractSheet({ id, number, date, children }: { id: string; numb
                     BrandScope<span className="text-[#3fbf12]">.</span>
                 </p>
                 <h2 id={id} className="text-2xl font-bold uppercase tracking-[0.12em] sm:text-3xl">
-                    Contract de colaborare
+                    {tr("Contract de colaborare", "Collaboration agreement")}
                 </h2>
-                <p className="text-sm italic text-midnight/70">pentru campania de promovare prin creatori de conținut</p>
+                <p className="text-sm italic text-midnight/70">{tr("pentru campania de promovare prin creatori de conținut", "for the promotion campaign through content creators")}</p>
                 <p className="font-sans text-xs text-midnight/50">
-                    {number ? `Nr. ${number}` : "Nr. se atribuie la trimitere"} · încheiat {number ? "la" : "azi,"} {formatDayLong(date)}
+                    {number ? `${tr("Nr.", "No.")} ${number}` : tr("Nr. se atribuie la trimitere", "No. assigned when sent")} · {tr("încheiat", "concluded")} {number ? tr("la", "on") : tr("azi,", "today,")} {formatDayLong(date)}
                 </p>
             </header>
             {children}
@@ -40,10 +43,11 @@ export function ContractSheet({ id, number, date, children }: { id: string; numb
 }
 
 export function Article({ n, title, children }: { n: number; title: string; children: ReactNode }) {
+    useI18n();
     return (
         <section className="flex flex-col gap-3">
             <h3 className="font-contract text-sm font-bold uppercase tracking-[0.18em]">
-                Art. {n}. {title}
+                {tr("Art.", "Art.")} {n}. {title}
             </h3>
             <div className="flex flex-col gap-3 text-[0.95rem] leading-[2.1]">{children}</div>
         </section>
@@ -57,17 +61,19 @@ export const Clause = ({ n, children }: { n: string; children: ReactNode }) => (
 );
 
 export function AnnexTitle() {
-    return <h3 className="text-center font-contract text-sm font-bold uppercase tracking-[0.18em]">Anexa 1 · Creatori și livrabile</h3>;
+    useI18n();
+    return <h3 className="text-center font-contract text-sm font-bold uppercase tracking-[0.18em]">{tr("Anexa 1 · Creatori și livrabile", "Annex 1 · Creators and deliverables")}</h3>;
 }
 
 type Signature = { name: string; note: string; signed: boolean };
 
 export function Signatures({ brand, creator }: { brand: Signature; creator: Signature }) {
+    useI18n();
     return (
         <section className="grid gap-8 pt-4 sm:grid-cols-2">
             {[
-                { role: "Brandul", ...brand },
-                { role: "Creatorul", ...creator },
+                { role: tr("Brandul", "The Brand"), ...brand },
+                { role: tr("Creatorul", "The Creator"), ...creator },
             ].map(s => (
                 <div key={s.role} className="flex flex-col gap-2">
                     <p className="font-sans text-xs font-semibold uppercase tracking-widest text-midnight/50">{s.role}</p>

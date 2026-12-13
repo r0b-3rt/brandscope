@@ -1,3 +1,5 @@
+import { useI18n } from "@/shared/i18n/LanguageContext";
+import { tr, currentLang } from "@/shared/i18n/tr";
 import { formatMoney, formatNumber } from "@/shared/lib/format";
 import { PLATFORM_LABEL } from "@/features/influencer/influencer";
 import type { CampaignDetail, SponsorDeliverable } from "@/features/sponsor/sponsor";
@@ -9,7 +11,7 @@ import { AnnexTitle, Article, Clause, ContractSheet, Filled, REQUIREMENT_LABEL, 
 
 const TZ = "Europe/Bucharest";
 const dateTime = (d: string) =>
-    new Intl.DateTimeFormat("ro-RO", { timeZone: TZ, day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(d));
+    new Intl.DateTimeFormat(currentLang() === "en" ? "en-GB" : "ro-RO", { timeZone: TZ, day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(d));
 
 // Numărul contractului: ultimele caractere din id, ușor de citat („BS-3F9A2C”)
 export const contractNumber = (id: string) => `BS-${id.slice(-6).toUpperCase()}`;
@@ -17,22 +19,23 @@ export const contractNumber = (id: string) => `BS-${id.slice(-6).toUpperCase()}`
 function Deliverable({ d, i }: { d: SponsorDeliverable; i: number }) {
     const slots = d.slots.map((s, k) => (
         <span key={s.platform}>
-            {k > 0 && (k === d.slots.length - 1 ? " și " : ", ")}
-            <Filled>{s.count}</Filled> {s.count === 1 ? "clip" : "clipuri"} pe <Filled>{PLATFORM_LABEL[s.platform]}</Filled>
+            {k > 0 && (k === d.slots.length - 1 ? tr(" și ", " and ") : ", ")}
+            <Filled>{s.count}</Filled> {s.count === 1 ? tr("clip", "clip") : tr("clipuri", "clips")} {tr("pe", "on")} <Filled>{PLATFORM_LABEL[s.platform]}</Filled>
         </span>
     ));
     return (
         <div className="border border-midnight/15 bg-white/60 px-5 py-4 text-[0.95rem] leading-[2.2]">
-            <p className="font-sans text-xs font-semibold uppercase tracking-widest text-midnight/50">Creatorul nr. {i + 1}</p>
+            <p className="font-sans text-xs font-semibold uppercase tracking-widest text-midnight/50">{tr("Creatorul nr.", "Creator no.")} {i + 1}</p>
             <p>
-                <Filled>{d.creatorName ?? "Creatorul"}</Filled> se obligă să publice {slots}, până la <Filled>{dateTime(d.deadline)}</Filled>, pentru un onorariu de{" "}
-                <Filled>{formatMoney(d.fee)}</Filled>, cu o țintă de <Filled>{formatNumber(d.expectedViews)}</Filled> vizualizări.
+                <Filled>{d.creatorName ?? tr("Creatorul", "The Creator")}</Filled> {tr("se obligă să publice", "undertakes to publish")} {slots}, {tr("până la", "by")} <Filled>{dateTime(d.deadline)}</Filled>, {tr("pentru un onorariu de", "for a fee of")}{" "}
+                <Filled>{formatMoney(d.fee)}</Filled>, {tr("cu o țintă de", "with a target of")} <Filled>{formatNumber(d.expectedViews)}</Filled> {tr("vizualizări", "views")}.
             </p>
         </div>
     );
 }
 
 export default function ContractView({ campaign, viewer }: { campaign: CampaignDetail; viewer: "BRAND" | "CREATOR" }) {
+    useI18n();
     const c = campaign;
     const mine = viewer === "CREATOR" ? c.deliverables[0] : undefined;
     const accepted = mine?.status === "ACCEPTED";
@@ -41,53 +44,53 @@ export default function ContractView({ campaign, viewer }: { campaign: CampaignD
 
     return (
         <ContractSheet id={`contract-${c.id}`} number={c.publishedAt ? contractNumber(c.id) : undefined} date={c.publishedAt ?? c.createdAt}>
-            <Article n={1} title="Părțile">
+            <Article n={1} title={tr("Părțile", "The parties")}>
                 <Clause n="1.1.">
-                    <strong>{c.brandName ?? "Brandul"}</strong>, denumit în continuare <em>„Brandul”</em>, și{" "}
+                    <strong>{c.brandName ?? tr("Brandul", "The Brand")}</strong>, {tr("denumit în continuare", "hereinafter")} <em>{tr("„Brandul”", "“the Brand”")}</em>, {tr("și", "and")}{" "}
                     {mine ? (
                         <>
-                            <strong>{mine.creatorName}</strong>, denumit în continuare <em>„Creatorul”</em>,
+                            <strong>{mine.creatorName}</strong>, {tr("denumit în continuare", "hereinafter")} <em>{tr("„Creatorul”", "“the Creator”")}</em>,
                         </>
                     ) : (
                         <>
-                            creatorii de conținut enumerați în <strong>Anexa 1</strong>, denumiți fiecare <em>„Creatorul”</em>,
+                            {tr("creatorii de conținut enumerați în", "the content creators listed in")} <strong>{tr("Anexa 1", "Annex 1")}</strong>, {tr("denumiți fiecare", "each hereinafter")} <em>{tr("„Creatorul”", "“the Creator”")}</em>,
                         </>
                     )}{" "}
-                    au convenit asupra prezentului contract.
+                    {tr("au convenit asupra prezentului contract.", "have agreed on this agreement.")}
                 </Clause>
             </Article>
 
-            <Article n={2} title="Obiectul contractului">
+            <Article n={2} title={tr("Obiectul contractului", "Subject of the agreement")}>
                 <Clause n="2.1.">
-                    Creatorul realizează și publică conținut pentru campania <Filled>{c.title}</Filled>, care promovează produsul <Filled>{c.product}</Filled>
+                    {tr("Creatorul realizează și publică conținut pentru campania", "The Creator produces and publishes content for the campaign")} <Filled>{c.title}</Filled>, {tr("care promovează produsul", "which promotes the product")} <Filled>{c.product}</Filled>
                     {c.festivalName ? (
                         <>
-                            {" "}în cadrul festivalului <Filled>{c.festivalName}</Filled>
+                            {" "}{tr("în cadrul festivalului", "at the festival")} <Filled>{c.festivalName}</Filled>
                         </>
                     ) : null}
                     .
                 </Clause>
                 {c.description && (
                     <div>
-                        <Clause n="2.2.">Indicații ale Brandului pentru Creator:</Clause>
+                        <Clause n="2.2.">{tr("Indicații ale Brandului pentru Creator:", "The Brand's guidance for the Creator:")}</Clause>
                         <blockquote className="mt-1 border-l-2 border-midnight/20 bg-midnight/[0.03] px-4 py-2 italic leading-7">{c.description}</blockquote>
                     </div>
                 )}
             </Article>
 
-            <Article n={3} title="Durata">
+            <Article n={3} title={tr("Durata", "Duration")}>
                 <Clause n="3.1.">
-                    Campania se desfășoară de la <Filled>{c.startsAt ? dateTime(c.startsAt) : "publicare"}</Filled> până la{" "}
-                    <Filled>{c.endsAt ? dateTime(c.endsAt) : "ultimul termen din Anexa 1"}</Filled>.
+                    {tr("Campania se desfășoară de la", "The campaign runs from")} <Filled>{c.startsAt ? dateTime(c.startsAt) : tr("publicare", "publication")}</Filled> {tr("până la", "until")}{" "}
+                    <Filled>{c.endsAt ? dateTime(c.endsAt) : tr("ultimul termen din Anexa 1", "the last deadline in Annex 1")}</Filled>.
                 </Clause>
             </Article>
 
-            <Article n={4} title="Conținutul clipurilor">
+            <Article n={4} title={tr("Conținutul clipurilor", "Content of the clips")}>
                 <Clause n="4.1.">
-                    Fiecare clip publicat de Creator va respecta următoarele cerințe, verificate automat de BrandScope, cu secunda și imaginea în care apar:
+                    {tr("Fiecare clip publicat de Creator va respecta următoarele cerințe, verificate automat de BrandScope, cu secunda și imaginea în care apar:", "Each clip published by the Creator will meet the following requirements, checked automatically by BrandScope, with the second and frame where they appear:")}
                 </Clause>
                 {c.requirements.length === 0 ? (
-                    <p className="pl-2 italic text-midnight/50">Brandul nu a stabilit cerințe speciale.</p>
+                    <p className="pl-2 italic text-midnight/50">{tr("Brandul nu a stabilit cerințe speciale.", "The Brand has not set any special requirements.")}</p>
                 ) : (
                     <ol className="flex flex-col gap-1 pl-2">
                         {c.requirements.map((r, i) => (
@@ -100,24 +103,24 @@ export default function ContractView({ campaign, viewer }: { campaign: CampaignD
                 )}
             </Article>
 
-            <Article n={5} title="Promovarea">
+            <Article n={5} title={tr("Promovarea", "Promotion")}>
                 <Clause n="5.1.">
                     {c.discountCode ? (
                         <>
-                            Creatorul menționează codul de reducere <Filled>{c.discountCode}</Filled>
+                            {tr("Creatorul menționează codul de reducere", "The Creator mentions the discount code")} <Filled>{c.discountCode}</Filled>
                         </>
                     ) : (
-                        <>Campania nu are cod de reducere</>
+                        <>{tr("Campania nu are cod de reducere", "The campaign has no discount code")}</>
                     )}
                     {c.targetUrl ? (
                         <>
-                            {" "}și trimite publicul către <Filled>{c.targetUrl}</Filled>, prin linkul scurt personal
+                            {" "}{tr("și trimite publicul către", "and sends the audience to")} <Filled>{c.targetUrl}</Filled>, {tr("prin linkul scurt personal", "through the personal short link")}
                             {mine?.trackingLink ? (
                                 <>
                                     {" "}<Filled>{mine.trackingLink.path}</Filled>
                                 </>
                             ) : (
-                                " pe care îl primește la acceptare"
+                                tr(" pe care îl primește la acceptare", " that they receive on acceptance")
                             )}
                         </>
                     ) : null}
@@ -125,40 +128,38 @@ export default function ContractView({ campaign, viewer }: { campaign: CampaignD
                 </Clause>
             </Article>
 
-            <Article n={6} title="Valoarea contractului">
+            <Article n={6} title={tr("Valoarea contractului", "Value of the agreement")}>
                 {viewer === "BRAND" && c.budget != null ? (
                     <>
                         <Clause n="6.1.">
-                            Bugetul total al campaniei este de <Filled>{formatMoney(c.budget)}</Filled>, din care onorariile creatorilor din Anexa 1 însumează{" "}
+                            {tr("Bugetul total al campaniei este de", "The total campaign budget is")} <Filled>{formatMoney(c.budget)}</Filled>, {tr("din care onorariile creatorilor din Anexa 1 însumează", "of which the creators' fees in Annex 1 add up to")}{" "}
                             <Filled>{formatMoney(fees)}</Filled>.
                         </Clause>
                         {c.cpm != null && (
                             <Clause n="6.2.">
-                                Pentru comparația din rapoarte, costul reclamelor plătite se consideră <Filled>{formatMoney(c.cpm)}</Filled> la 1.000 de afișări.
+                                {tr("Pentru comparația din rapoarte, costul reclamelor plătite se consideră", "For the comparison in the reports, the cost of paid ads is taken as")} <Filled>{formatMoney(c.cpm)}</Filled> {tr("la 1.000 de afișări.", "per 1,000 impressions.")}
                             </Clause>
                         )}
                     </>
                 ) : (
                     <Clause n="6.1.">
-                        Pentru livrabilele din Anexa 1, Creatorul primește un onorariu de <Filled>{formatMoney(mine?.fee ?? 0)}</Filled>, după publicarea tuturor
-                        clipurilor.
+                        {tr("Pentru livrabilele din Anexa 1, Creatorul primește un onorariu de", "For the deliverables in Annex 1, the Creator receives a fee of")} <Filled>{formatMoney(mine?.fee ?? 0)}</Filled>, {tr("după publicarea tuturor clipurilor.", "after all the clips are published.")}
                     </Clause>
                 )}
             </Article>
 
-            <Article n={7} title="Acceptarea și rapoartele">
+            <Article n={7} title={tr("Acceptarea și rapoartele", "Acceptance and reports")}>
                 <Clause n="7.1.">
-                    Oferta devine contract în momentul în care Creatorul o acceptă din contul său BrandScope. Creatorul are la dispoziție 72 de ore pentru răspuns,
-                    dar nu mai mult decât termenul din Anexa 1
+                    {tr("Oferta devine contract în momentul în care Creatorul o acceptă din contul său BrandScope. Creatorul are la dispoziție 72 de ore pentru răspuns, dar nu mai mult decât termenul din Anexa 1", "The offer becomes an agreement when the Creator accepts it from their BrandScope account. The Creator has 72 hours to reply, but no longer than the deadline in Annex 1")}
                     {mine?.expiresAt && mine.status === "INVITED" ? (
                         <>
-                            {" "}— adică până la <Filled>{dateTime(mine.expiresAt)}</Filled>
+                            {" "}— {tr("adică până la", "that is, until")} <Filled>{dateTime(mine.expiresAt)}</Filled>
                         </>
                     ) : null}
                     .
                 </Clause>
                 <Clause n="7.2.">
-                    După acceptare, termenii nu se mai modifică. Rezultatele fiecărei postări se raportează automat la 24 de ore și la 7 zile de la publicare.
+                    {tr("După acceptare, termenii nu se mai modifică. Rezultatele fiecărei postări se raportează automat la 24 de ore și la 7 zile de la publicare.", "After acceptance, the terms can no longer be changed. The results of each post are reported automatically at 24 hours and at 7 days after publication.")}
                 </Clause>
             </Article>
 
@@ -171,20 +172,20 @@ export default function ContractView({ campaign, viewer }: { campaign: CampaignD
 
             <Signatures
                 brand={{
-                    name: c.brandName ?? "Brandul",
-                    note: c.publishedAt ? `semnat electronic la ${dateTime(c.publishedAt)}` : "ciornă, încă netrimisă",
+                    name: c.brandName ?? tr("Brandul", "The Brand"),
+                    note: c.publishedAt ? tr(`semnat electronic la ${dateTime(c.publishedAt)}`, `signed electronically on ${dateTime(c.publishedAt)}`) : tr("ciornă, încă netrimisă", "draft, not sent yet"),
                     signed: !!c.publishedAt,
                 }}
                 creator={
                     mine
                         ? {
-                              name: accepted ? (mine.creatorName ?? "Creatorul") : mine.status === "DECLINED" ? "refuzat" : "în așteptare",
-                              note: accepted && acceptedAt ? `semnat prin acceptare la ${dateTime(acceptedAt)}` : "semnează prin acceptare, din contul BrandScope",
+                              name: accepted ? (mine.creatorName ?? tr("Creatorul", "The Creator")) : mine.status === "DECLINED" ? tr("refuzat", "declined") : tr("în așteptare", "pending"),
+                              note: accepted && acceptedAt ? tr(`semnat prin acceptare la ${dateTime(acceptedAt)}`, `signed by acceptance on ${dateTime(acceptedAt)}`) : tr("semnează prin acceptare, din contul BrandScope", "signs by acceptance, from their BrandScope account"),
                               signed: accepted,
                           }
                         : {
-                              name: `${c.deliverables.filter(d => d.status === "ACCEPTED").length} din ${c.deliverables.length} au semnat`,
-                              note: "fiecare creator semnează prin acceptare",
+                              name: tr(`${c.deliverables.filter(d => d.status === "ACCEPTED").length} din ${c.deliverables.length} au semnat`, `${c.deliverables.filter(d => d.status === "ACCEPTED").length} of ${c.deliverables.length} signed`),
+                              note: tr("fiecare creator semnează prin acceptare", "each creator signs by acceptance"),
                               signed: c.deliverables.some(d => d.status === "ACCEPTED"),
                           }
                 }
