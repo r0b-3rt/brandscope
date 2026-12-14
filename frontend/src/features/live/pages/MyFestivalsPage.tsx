@@ -36,31 +36,56 @@ export default function MyFestivalsPage() {
     }, [id, role]);
 
     if (!id && festivals?.length) return <Navigate to={`/cont/festivaluri/${festivals[0]!.id}`} replace />;
-    if (!festivals && !error) return <FullDashboardSkeleton />;
+    // până sosesc datele, tot ecranul e schelet (și bara din stânga), ca totul să apară deodată
+    if ((!festivals && !error) || (id && !brand && !ambassador && !error)) return <FullDashboardSkeleton variant="campaigns" />;
     const festival = brand?.festival ?? ambassador?.festival;
 
     return (
         <SponsorShell
+            hideHeader
+            fit
             title={tr("Festivaluri", "Festivals")}
             subtitle={festival?.name ?? ""}
             roleLabel={role === "BRAND" ? tr("Brand", "Brand") : "Influencer"}
-            actions={id ? (
-                <Link to={`/cont/live/${id}`} className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-5 text-sm font-semibold text-midnight hover:opacity-90">
-                    {tr("Vezi live", "Open live")} →
-                </Link>
-            ) : undefined}
-        >
-            {festivals && festivals.length > 1 && (
-                <div className="flex flex-wrap gap-2">
-                    {festivals.map(f => (
-                        <Link key={f.id} to={`/cont/festivaluri/${f.id}`} className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium ${f.id === id ? "bg-paper text-midnight" : "border border-paper/20 text-paper/70 hover:border-accent"}`}>
-                            {f.status === "LIVE" && <span className="size-2 rounded-full bg-red-400" />}
-                            {f.name}
-                        </Link>
-                    ))}
+            toolbar={
+                // chenarul lung de sus: festivalul (sau tab-uri, dacă sunt mai multe), starea cu datele și „Vezi live”
+                <div className="flex min-h-[66px] items-center justify-between gap-4 rounded-3xl border border-paper/15 p-2">
+                    <div data-lenis-prevent className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden" style={{ scrollbarWidth: "none" }}>
+                        {festivals && festivals.length > 1 ? (
+                            festivals.map(f => (
+                                <Link
+                                    key={f.id}
+                                    to={`/cont/festivaluri/${f.id}`}
+                                    className={`flex h-12 min-w-fit items-center gap-2 whitespace-nowrap rounded-2xl border px-5 text-sm font-medium transition-colors ${
+                                        f.id === id ? "border-paper/25 bg-paper/10 text-paper" : "border-transparent text-paper/60 hover:bg-paper/5 hover:text-paper"
+                                    }`}
+                                >
+                                    {f.status === "LIVE" && <span className="size-2 rounded-full bg-red-400" />}
+                                    {f.name}
+                                </Link>
+                            ))
+                        ) : (
+                            <div className="flex items-center gap-3 px-3">
+                                {festival && <StatusChip status={festival.status} />}
+                                <h1 className="truncate font-heading text-lg font-extrabold tracking-tight">{festival?.name ?? tr("Festivaluri", "Festivals")}</h1>
+                            </div>
+                        )}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-3 pr-1">
+                        {festival && (
+                            <p className="hidden text-xs text-paper/50 sm:block">
+                                {festival.startsAt ? formatDayLong(festival.startsAt) : "–"} – {festival.endsAt ? formatDayLong(festival.endsAt) : "–"}
+                            </p>
+                        )}
+                        {id && (
+                            <Link to={`/cont/live/${id}`} className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-5 text-sm font-semibold text-midnight hover:opacity-90">
+                                {tr("Vezi live", "Open live")} →
+                            </Link>
+                        )}
+                    </div>
                 </div>
-            )}
-
+            }
+        >
             {error && (
                 <Card>
                     <p role="alert" className="text-sm text-red-300">{error}</p>
@@ -78,17 +103,6 @@ export default function MyFestivalsPage() {
                 </Card>
             )}
 
-            {id && !brand && !ambassador && !error && <div className="h-96 animate-pulse rounded-3xl border border-paper/10 bg-paper/[0.04]" />}
-
-            {festival && (
-                <div className="flex flex-wrap items-center gap-3">
-                    <StatusChip status={festival.status} />
-                    <p className="text-sm text-paper/60">
-                        {festival.startsAt ? formatDayLong(festival.startsAt) : "–"} – {festival.endsAt ? formatDayLong(festival.endsAt) : "–"}
-                    </p>
-                </div>
-            )}
-
             {brand && <BrandView data={brand} />}
             {ambassador && <AmbassadorView data={ambassador} />}
             {(brand || ambassador) && <p className="text-xs text-paper/40">{ESTIMATE_NOTE()}</p>}
@@ -99,7 +113,7 @@ export default function MyFestivalsPage() {
 function BrandView({ data }: { data: BrandFestival }) {
     const m = data.money;
     return (
-        <div className="fade-in flex flex-col gap-5">
+        <div className="flex flex-col gap-5">
             {/* banii */}
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <Metric dark label={tr("Ai investit", "You invested")} value={formatMoney(m.spent)} hint={tr(`stand ${formatMoney(m.standFees)} + influenceri ${formatMoney(m.influencerFees)}`, `booth ${formatMoney(m.standFees)} + influencers ${formatMoney(m.influencerFees)}`)} />
@@ -190,7 +204,7 @@ function BrandView({ data }: { data: BrandFestival }) {
 
 function AmbassadorView({ data }: { data: AmbassadorFestival }) {
     return (
-        <div className="fade-in flex flex-col gap-5">
+        <div className="flex flex-col gap-5">
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <Metric dark label={tr("Câștigul tău din festival", "Your festival earnings")} value={formatMoney(data.earnings)} hint={tr(`${data.campaigns.length} campanii`, `${data.campaigns.length} campaigns`)} />
                 <Metric label={tr("Locul tău între ambasadori", "Your place among ambassadors")} value={data.ranking.position ? `${data.ranking.position}/${data.ranking.of}` : "–"} hint={tr("după traficul adus la standuri", "by traffic brought to booths")} />
