@@ -79,7 +79,7 @@ const RECOMMENDATION_INSTRUCTIONS = [
 
 const MAX_RECOMMENDATIONS = 5;
 
-/** Candidații aleși de cod (nișă, notă, colaborări anterioare, platformă, reach), apoi Gemini explică de ce. */
+/** Candidații aleși de cod (nișă, notă, colaborări anterioare, platformă, reach), apoi Claude explică de ce. */
 export async function recommendInfluencers(
   brandId: string, campaignId: string,
   /** Din raportul colaborării: recomandăm față de influencerul cu care tocmai s-a lucrat. */
@@ -135,7 +135,7 @@ export async function recommendInfluencers(
     comparedWith: benchmark ?? null,
     candidates: scored.map((s) => ({ creatorId: String(s.c._id), name: s.c.name, niche: s.c.niche, reasons: s.reasons })),
   }, (r) => r.items.map((i) => i.why)) : null;
-  // Gemini trebuie să explice exact candidații primiți; altfel folosim textul din cod.
+  // Claude trebuie să explice exact candidații primiți; altfel folosim textul din cod.
   const ai = generated && generated.items.length === scored.length && generated.items.every((i) => template.has(i.creatorId))
     && new Set(generated.items.map((i) => i.creatorId)).size === scored.length
     ? new Map(generated.items.map((i) => [i.creatorId, i.why])) : null;

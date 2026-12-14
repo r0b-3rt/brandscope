@@ -34,7 +34,8 @@ Tot ce trebuie e în repo: `render.yaml` (rădăcină) și `backend/Dockerfile`.
 | `SMTP_USER` | `brandscope2026@gmail.com` (sau contul Gmail folosit) |
 | `SMTP_PASS` | parola de aplicație Gmail (16 caractere) |
 | `MAIL_FROM` | `BrandScope <brandscope2026@gmail.com>` |
-| `GEMINI_API_KEY` | cheia din AI Studio |
+| `GEMINI_API_KEY` | cheia din AI Studio (analiza clipurilor) |
+| `ANTHROPIC_API_KEY` | cheia din console.anthropic.com (editarea video cu AI) |
 
 6. **Apply**. Prima construire durează ~5–10 minute (instalează FFmpeg și Chromium).
 

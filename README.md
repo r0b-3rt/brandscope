@@ -20,7 +20,7 @@ Brandurile plătesc pe un stand și pe câțiva influenceri, iar la reînnoire c
 ## Soluția
 
 1. **Contract clar de la început.** Brandul creează campania: produs, onorariu, ținta de vizualizări, termen și cerințe („arată codul BEACH20”, „spune numele brandului”). Influencerul o acceptă sau o refuză.
-2. **Clipul e verificat înainte de postare.** Gemini răspunde pentru fiecare cerință cu secunda exactă și un cadru ca dovadă. Brandul aprobă sau cere modificări.
+2. **Clipul e verificat înainte de postare.** Gemini răspunde pentru fiecare cerință cu secunda exactă și un cadru ca dovadă (Claude preia analiza dacă Gemini lipsește sau pică). Brandul aprobă, cere modificări sau **editează clipul cu AI**: scrie ce vrea schimbat, Claude (Opus 5.5) face planul de editare, FFmpeg îl aplică, iar la aprobare influencerul primește versiunea editată, gata de postat.
 3. **Postarea e urmărită.** Vizualizări, engagement, click-uri pe linkul scurt al influencerului, folosiri ale codului de reducere și traficul de la stand înainte și după clip.
 4. **Raportul vine singur** la 24 de ore și la 7 zile, sau la cerere: notă 0–10, comparație cu costul aceleiași vizibilități în reclame, dovezile AI, graficul, concluzia și PDF-ul.
 5. **Decizia următoare e ușoară.** Raportul colaborării spune dacă merită o nouă campanie cu același influencer și recomandă pe cine altcineva să încerci.
@@ -117,7 +117,7 @@ telefoanele din jur ──BLE──► ESP32 la stand ──WiFi, o dată pe min
  └──────────────┘                    │                               │      ┌──────────────┐
                                      │  BullMQ ──► analiză video     │ ───► │  Redis       │
  ┌──────────────┐  POST /sensors     │         ──► rapoarte, PDF     │      └──────────────┘
- │  ESP32       │ ─────────────────► │  Socket.IO · Gemini · FFmpeg  │
+ │  ESP32       │ ─────────────────► │ Socket.IO · Gemini · Claude · FFmpeg │
  └──────────────┘                    │  Playwright · email           │
                                      └───────────────────────────────┘
 ```
@@ -127,7 +127,7 @@ telefoanele din jur ──BLE──► ESP32 la stand ──WiFi, o dată pe min
 | Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, React Router 7, Axios, Recharts, GSAP + ScrollTrigger, Lenis |
 | Backend | Node.js 22, Express 5, TypeScript, Zod, Pino, Helmet, Socket.IO |
 | Date și cozi | MongoDB (Mongoose), BullMQ + Redis |
-| AI | Google Gemini (analiză video, ciorne de feedback, concluzii, recomandări), cu variante locale de rezervă |
+| AI | Google Gemini (analiză video, ciorne de feedback, concluzii, recomandări) și Claude Opus 5.5 (editare video la cererea brandului; rezervă pentru analiză și texte), cu variante locale de rezervă |
 | Video și PDF | FFmpeg / ffprobe, Playwright (Chromium) |
 | Email | SMTP local sau Gmail API pe HTTPS |
 | Teste | Vitest + Supertest pe MongoDB real, peste 140 de teste, inclusiv o repetiție completă a demo-ului |
@@ -142,7 +142,7 @@ brandscope/
 │   └── styles/           culori, fonturi, stiluri globale
 ├── backend/
 │   ├── src/modules/      un folder pe domeniu: auth, campaigns, submissions, reports, live, ...
-│   ├── src/integrations/ Gemini, FFmpeg, PDF, email, TikTok, YouTube, stocare
+│   ├── src/integrations/ Gemini, Claude, FFmpeg, PDF, email, TikTok, YouTube, stocare
 │   ├── src/jobs/         cozile și procesatoarele
 │   ├── src/realtime/     Socket.IO
 │   ├── scripts/          seed, simulator, conturi de admin și de festival
@@ -204,6 +204,7 @@ Toate sunt în `backend/.env.example`. Frontend-ul nu are variabile.
 | `MONGO_URI`, `REDIS_URL` | baza de date și cozile |
 | `CLIENT_URL` | adresa frontend-ului (CORS și linkurile din emailuri) |
 | `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_TEXT_MODEL` | pornesc analiza video și textele AI |
+| `ANTHROPIC_API_KEY`, `CLAUDE_MODEL`, `CLAUDE_EFFORT` | pornesc editarea video cu AI (implicit `claude-opus-5-5`, efort `medium`); rezervă pentru analiză și texte |
 | `SMTP_*` sau `GMAIL_*` | trimiterea emailurilor |
 | `PLAYWRIGHT_CHROMIUM_PATH` | Chromium pentru PDF-uri, dacă nu e găsit automat |
 | `TIKTOK_*`, `YOUTUBE_API_KEY` | datele reale de pe platforme |
@@ -264,7 +265,7 @@ Răspunsurile au forma `{ "data": ... }` sau `{ "error": { "code", "message", "d
 |---|---|
 | Conturi, emailuri, sesiuni | Cifrele postărilor de pe TikTok / Instagram: fiecare postare primește un scenariu de performanță care evoluează în timp. Contul de developer TikTok e în curs de aprobare. |
 | Campanii, contracte, invitații, termene | Traficul la standuri, cât nu sunt plăci într-un festival real |
-| Analiza video cu Gemini (cu cheie) | Vânzările din fișierele demo |
+| Analiza video cu Gemini și editarea cu Claude (cu chei) | Vânzările din fișierele demo |
 | Rapoarte, note, PDF-uri, recomandări | |
 | Ecranul live, harta și codul senzorului | |
 

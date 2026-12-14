@@ -30,6 +30,10 @@ services:
         value: gemini-3.8-flash
       - key: GEMINI_TEXT_MODEL
         value: gemini-3.5-flash
+      - key: CLAUDE_MODEL
+        value: claude-opus-5-5
+      - key: CLAUDE_EFFORT
+        value: medium
       - key: SMTP_HOST
         value: smtp.gmail.com
       - key: SMTP_PORT
@@ -50,6 +54,8 @@ services:
       - key: MAIL_FROM
         sync: false
       - key: GEMINI_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
         sync: false
 
   - type: keyvalue

@@ -7,6 +7,7 @@ import { connectRedis, disconnectRedis } from "./config/redis.js";
 import { startReportWorker } from "./jobs/queues/report.queue.js";
 import { startCampaignLifecycle } from "./modules/campaigns/campaignLifecycle.service.js";
 import { startVideoAnalysisWorker } from "./jobs/workers/index.js";
+import { recoverAiEdits } from "./modules/ai/videoEdit.service.js";
 import { ensureScenarios } from "./modules/simulation/simulation.service.js";
 import { attachRealtime, closeRealtime } from "./realtime/socket.js";
 
@@ -20,6 +21,8 @@ async function main() {
     connectDatabase().then(async () => {
       // Scenariile de performanță din modul demo (le adaugă doar pe cele lipsă).
       if (env.DATA_MODE === "mock") await ensureScenarios();
+      // Editările cu AI întrerupte de o repornire pot fi cerute din nou.
+      await recoverAiEdits().catch(() => undefined);
     }).catch((err: Error) =>
       logger.error({ err: err.message }, "MongoDB nu răspunde. Ai pornit `docker compose up -d`?"),
     ),

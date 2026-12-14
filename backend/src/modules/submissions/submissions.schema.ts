@@ -31,3 +31,7 @@ export const postSubmissionSchema = z.object({
 });
 
 export type PostSubmission = z.infer<typeof postSubmissionSchema>;
+
+export const aiEditSchema = z.object({
+  prompt: z.string().trim().min(3, "Spune ce vrei schimbat în clip.").max(2000),
+});

@@ -13,10 +13,11 @@ import { VIDEO_BYTES_LIMIT } from "../../integrations/ffmpeg/video.js";
 import { storagePath } from "../../integrations/storage/storage.js";
 import { campaignParamsSchema } from "../campaigns/campaigns.schema.js";
 import type { CampaignParams } from "../campaigns/campaigns.types.js";
-import { approveSubmissionSchema, postSubmissionSchema, requestChangesSchema, uploadVideoSchema, videoFrameParamsSchema } from "./submissions.schema.js";
+import { aiEditSchema, approveSubmissionSchema, postSubmissionSchema, requestChangesSchema, uploadVideoSchema, videoFrameParamsSchema } from "./submissions.schema.js";
 import { ownSubmission, requireUploadCampaign, submissionData, uploadVideo } from "./submissions.service.js";
 
 import { decideSubmission, markSubmissionPosted, sendSubmission, sponsorSubmission } from "./submissionReview.service.js";
+import { discardAiEdit, requestAiEdit } from "../ai/videoEdit.service.js";
 
 export const submissionRouter = Router();
 export const sponsorSubmissionRouter = Router();
@@ -93,6 +94,17 @@ sponsorSubmissionRouter.post("/submissions/:id/request-changes", validate({ para
   sendData(res, submissionData(submission, "sponsor"));
 });
 
+// Brandul descrie în cuvinte ce vrea schimbat; Claude scrie planul de editare, FFmpeg îl aplică (în fundal).
+sponsorSubmissionRouter.post("/submissions/:id/ai-edit", validate({ params: campaignParamsSchema, body: aiEditSchema }), async (req, res) => {
+  const { id } = res.locals.params as CampaignParams;
+  sendData(res, submissionData(await requestAiEdit(id, getAuth(req).organizationId, req.body.prompt), "sponsor"), 202);
+});
+
+sponsorSubmissionRouter.delete("/submissions/:id/ai-edit", validate({ params: campaignParamsSchema }), async (req, res) => {
+  const { id } = res.locals.params as CampaignParams;
+  sendData(res, submissionData(await discardAiEdit(id, getAuth(req).organizationId), "sponsor"));
+});
+
 for (const audience of ["influencer", "sponsor"] as const) {
   const router = audience === "sponsor" ? sponsorSubmissionRouter : submissionRouter;
   const load = audience === "sponsor"
@@ -110,6 +122,24 @@ for (const audience of ["influencer", "sponsor"] as const) {
     sendMedia(res, video.previewPath ?? video.path, next);
   });
 
+  router.get("/submissions/:id/edited-video", validate({ params: campaignParamsSchema }), async (req, res, next) => {
+    const { id } = res.locals.params as CampaignParams;
+    const submission = await load(id, getAuth(req).organizationId);
+    const visible = audience === "sponsor" || ["APPROVED", "POSTED"].includes(submission.status);
+    if (!visible || !submission.aiEdit?.path) throw notFound("Clipul editat nu este disponibil.");
+    sendMedia(res, submission.aiEdit.path, next);
+  });
+
+  // Descarcă clipul de postat: versiunea editată aprobată, altfel originalul urcat de influencer.
+  router.get("/submissions/:id/final-video", validate({ params: campaignParamsSchema }), async (req, res, next) => {
+    const { id } = res.locals.params as CampaignParams;
+    const submission = await load(id, getAuth(req).organizationId);
+    if (!["APPROVED", "POSTED"].includes(submission.status)) throw notFound("Clipul final apare după aprobarea brandului.");
+    const file = submission.aiEdit?.path ?? submission.video.path;
+    const extension = file.split(".").at(-1) ?? "mp4";
+    sendMedia(res, file, next, `brandscope-${submission.platform.toLowerCase()}-clip${submission.slotNumber ?? 1}-v${submission.version}.${extension}`);
+  });
+
   router.get("/submissions/:id/frames/:requirementId", validate({ params: videoFrameParamsSchema }), async (req, res, next) => {
     const { id, requirementId } = res.locals.params as CampaignParams & { requirementId: string };
     const submission = await load(id, getAuth(req).organizationId);
@@ -119,7 +149,8 @@ for (const audience of ["influencer", "sponsor"] as const) {
   });
 }
 
-export function sendMedia(res: Response, file: string, next: (error?: unknown) => void) {
+export function sendMedia(res: Response, file: string, next: (error?: unknown) => void, downloadName?: string) {
+  if (downloadName) res.attachment(downloadName);
   res.sendFile(storagePath(file), { cacheControl: false, headers: { "Cache-Control": "private, no-store" } },
     (error?: NodeJS.ErrnoException & { status?: number }) => {
       if (!error) return;

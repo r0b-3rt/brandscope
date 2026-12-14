@@ -2,9 +2,11 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { env } from "../../config/env.js";
 import { logger } from "../../config/logger.js";
-import { geminiConfig } from "../../integrations/ai/gemini.config.js";
 import { setTimeout as wait } from "node:timers/promises";
-import { analyzeWithGemini, geminiErrorStatus, geminiFailureMessage, isTransientGeminiError } from "../../integrations/ai/vision.client.js";
+import { claudeConfig, claudeErrorStatus, claudeFailureMessage, isTransientClaudeError } from "../../integrations/ai/claude.js";
+import { geminiConfig } from "../../integrations/ai/gemini.config.js";
+import { analyzeWithGemini, geminiErrorStatus, geminiFailureMessage, isTransientGeminiError } from "../../integrations/ai/gemini.vision.js";
+import { analyzeWithClaude } from "../../integrations/ai/vision.client.js";
 import { storagePath, videoHash } from "../../integrations/storage/storage.js";
 import { validateVideoAnalysis } from "./ai.schema.js";
 import type { VideoAnalysis, VideoBrief } from "./ai.types.js";
@@ -53,38 +55,50 @@ export async function analyzePreparedVideo(
 } | {
   source: "TEMPLATE"; model: null; result: null; error: string;
 }> {
-  const gemini = geminiConfig();
-  // Fără cheie Gemini: doar rezultatele de exemplu (modul demo).
-  if (!gemini) {
+  // Gemini întâi (vede și aude clipul, ca până acum); Claude (doar cadre) când Gemini lipsește sau pică.
+  const providers = [
+    ...(geminiConfig() ? [geminiProvider(geminiConfig()!)] : []),
+    ...(claudeConfig() ? [claudeProvider(claudeConfig()!)] : []),
+  ];
+  // Fără nicio cheie AI: doar rezultatele de exemplu (modul demo).
+  if (!providers.length) {
     const mock = env.DATA_MODE === "mock" ? await readAnalysis("mock", hash, requirements, durationSec) : null;
     if (mock) return { source: "MOCK", model: null, result: mock };
     return {
       source: "TEMPLATE", model: null, result: null,
       error: env.DATA_MODE === "mock"
         ? "Modul demo are analiză doar pentru clipurile și briefurile de exemplu."
-        : "Analiza Gemini nu este configurată.",
+        : "Analiza AI nu este configurată (lipsește GEMINI_API_KEY sau ANTHROPIC_API_KEY).",
     };
   }
 
-  let result: VideoAnalysis;
-  try {
-    // O eroare trecătoare (limită, server ocupat) la orice pas, inclusiv la urcarea fișierului: încă o încercare după o pauză.
-    result = await analyzeWithGemini(gemini, file, durationSec, requirements).catch(async (error: unknown) => {
-      if (!isTransientGeminiError(error)) throw error;
-      logger.info({ status: geminiErrorStatus(error) }, "Gemini ocupat; reîncerc analiza.");
-      await wait(env.NODE_ENV === "test" ? 0 : 20_000);
-      return analyzeWithGemini(gemini, file, durationSec, requirements);
-    });
-  } catch (error) {
-    logger.warn({ errorType: (error as Error).name, status: geminiErrorStatus(error), error: (error as Error).message?.slice(0, 500) }, "Analiza Gemini a eșuat.");
-    // Plasa de siguranță: ultimul rezultat Gemini bun pentru același clip și brief, apoi exemplul din modul demo.
+  let result: VideoAnalysis | null = null;
+  let model: string | null = null;
+  let firstError: string | null = null;
+  for (const provider of providers) {
+    try {
+      // O eroare trecătoare (limită, server ocupat): încă o încercare după o pauză.
+      result = await provider.analyze(file, durationSec, requirements).catch(async (error: unknown) => {
+        if (!provider.transient(error)) throw error;
+        logger.info({ provider: provider.name, status: provider.status(error) }, "AI ocupat; reîncerc analiza.");
+        await wait(env.NODE_ENV === "test" ? 0 : 20_000);
+        return provider.analyze(file, durationSec, requirements);
+      });
+      model = provider.model;
+      break;
+    } catch (error) {
+      logger.warn({ provider: provider.name, errorType: (error as Error).name, status: provider.status(error), error: (error as Error).message?.slice(0, 500) }, "Analiza AI a eșuat.");
+      firstError ??= provider.failure(error);
+    }
+  }
+  if (!result) {
+    // Plasa de siguranță: ultimul rezultat AI bun pentru același clip și brief, apoi exemplul din modul demo.
     const saved = await readAnalysis("saved", hash, requirements, durationSec);
     if (saved) return { source: "SAVED", model: null, result: saved };
     const mock = env.DATA_MODE === "mock" ? await readAnalysis("mock", hash, requirements, durationSec) : null;
     if (mock) return { source: "MOCK", model: null, result: mock };
-    return { source: "TEMPLATE", model: null, result: null, error: geminiFailureMessage(error) };
+    return { source: "TEMPLATE", model: null, result: null, error: firstError ?? "Analiza AI nu a reușit." };
   }
-  const { model } = gemini;
 
   try {
     const demoHashes = await Promise.all(["v1.mp4", "v2.mp4"].map((name) =>
@@ -94,4 +108,20 @@ export async function analyzePreparedVideo(
     logger.warn("Analiza pentru clipul demo nu a putut fi salvată local.");
   }
   return { source: "AI", model, result };
+}
+
+function geminiProvider(config: { apiKey: string; model: string }) {
+  return {
+    name: "gemini", model: config.model,
+    analyze: (file: string, durationSec: number, brief: VideoBrief) => analyzeWithGemini(config, file, durationSec, brief),
+    transient: isTransientGeminiError, status: geminiErrorStatus, failure: geminiFailureMessage,
+  };
+}
+
+function claudeProvider(config: NonNullable<ReturnType<typeof claudeConfig>>) {
+  return {
+    name: "claude", model: config.model,
+    analyze: (file: string, durationSec: number, brief: VideoBrief) => analyzeWithClaude(config, file, durationSec, brief),
+    transient: isTransientClaudeError, status: claudeErrorStatus, failure: claudeFailureMessage,
+  };
 }

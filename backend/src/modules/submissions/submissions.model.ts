@@ -58,6 +58,35 @@ const analysisSchema = new Schema(
   { _id: false },
 );
 
+export const AI_EDIT_STATUSES = ["PROCESSING", "READY", "FAILED"] as const;
+
+/**
+ * Editarea cerută de brand în limbaj natural: Claude scrie planul, FFmpeg îl aplică.
+ * `path` = ultima versiune editată reușită (rămâne și când o cerere nouă eșuează).
+ * Dacă brandul aprobă clipul cu o versiune editată, aceasta e clipul final pe care îl postează influencerul.
+ */
+const aiEditSchema = new Schema(
+  {
+    status: { type: String, enum: AI_EDIT_STATUSES, required: true },
+    attemptId: { type: String, required: true },
+    prompt: { type: String, maxlength: 2000, required: true },
+    path: { type: String, default: null },
+    durationSec: { type: Number, min: 0, default: null },
+    summary: { type: String, maxlength: 2000, default: "" },
+    notPossible: { type: [String], default: [] },
+    plan: { type: Schema.Types.Mixed, default: null },
+    model: { type: String, default: null },
+    error: { type: String, maxlength: 1000, default: null },
+    history: {
+      type: [new Schema({ prompt: String, summary: String, at: Date }, { _id: false })],
+      default: [],
+    },
+    requestedAt: { type: Date, required: true },
+    finishedAt: { type: Date, default: null },
+  },
+  { _id: false },
+);
+
 const submissionSchema = new Schema(
   {
     campaignId: { type: Schema.Types.ObjectId, ref: "Campaign", required: true },
@@ -95,6 +124,7 @@ const submissionSchema = new Schema(
       ),
       default: null,
     },
+    aiEdit: { type: aiEditSchema, default: null },
     reportsScheduledAt: { type: Date, default: null, select: false },
     /**
      * Doar în modul demo (`DATA_MODE=mock`): scenariul de performanță după care cresc cifrele postării

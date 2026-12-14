@@ -17,6 +17,21 @@ export interface Submission {
     version: number;
     status: SubmissionStatus;
     video: { durationSec: number; url: string };
+    // editarea cerută de brand în cuvinte (Claude scrie planul, serverul îl aplică)
+    aiEdit: null | {
+        status: "PROCESSING" | "READY" | "FAILED";
+        prompt: string;
+        summary: string;
+        notPossible: string[];
+        error: string | null;
+        durationSec: number | null;
+        url: string | null;
+        history: { prompt: string; summary: string; at: string }[];
+        requestedAt: string;
+        finishedAt: string | null;
+    };
+    // clipul de postat, după aprobare: versiunea editată cu AI sau originalul
+    finalVideo: null | { edited: boolean; downloadUrl: string };
     score: number | null;
     sponsorDecision: { decision: "APPROVED" | "CHANGES_REQUESTED"; message: string; at: string } | null;
     postLinks: { url: string; externalId: string | null; postedAt: string }[];
@@ -106,6 +121,8 @@ export const getCreatorReports = (campaignId: string) => api<ReportSummary[]>("g
 // Brand
 export const approveClip = (id: string, message: string) => api<Submission>("post", `/sponsor/submissions/${id}/approve`, message ? { message } : {});
 export const requestChanges = (id: string, message: string) => api<Submission>("post", `/sponsor/submissions/${id}/request-changes`, { message });
+export const requestAiEdit = (id: string, prompt: string) => api<Submission>("post", `/sponsor/submissions/${id}/ai-edit`, { prompt });
+export const discardAiEdit = (id: string) => api<Submission>("delete", `/sponsor/submissions/${id}/ai-edit`);
 export const draftFeedback = (submissionId: string) => api<{ text: string; source: string }>("post", "/sponsor/ai/draft-feedback", { submissionId });
 export const getBrandReports = (campaignId: string) => api<ReportSummary[]>("get", `/sponsor/campaigns/${campaignId}/reports?limit=100`);
 export type Horizon = "NOW" | "24H" | "7D";

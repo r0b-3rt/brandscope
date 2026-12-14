@@ -13,6 +13,7 @@ import {
 } from "@/features/campaigns/workspace";
 import type { Horizon, ReportSummary, Role, Submission } from "@/features/campaigns/workspace";
 import Card from "@/shared/components/Card";
+import AiEditPanel from "./AiEditPanel";
 import ClipReview from "./ClipReview";
 
 // Un clip din contract (o platformă, un loc). Arată starea și pasul următor, diferit pentru influencer și brand:
@@ -263,9 +264,9 @@ export default function SlotCard({ role, campaign, platform, slotNumber, videoId
         if (videoId) void load(videoId);
     }, [videoId, load]);
 
-    // cât AI-ul verifică clipul, întrebăm din 3 în 3 secunde
+    // cât AI-ul verifică sau editează clipul, întrebăm din 3 în 3 secunde
     useEffect(() => {
-        if (!submission || !["UPLOADED", "ANALYZING"].includes(submission.status)) return;
+        if (!submission || (!["UPLOADED", "ANALYZING"].includes(submission.status) && submission.aiEdit?.status !== "PROCESSING")) return;
         const t = window.setTimeout(() => void load(submission.id), 3000);
         return () => window.clearTimeout(t);
     }, [submission, load]);
@@ -372,6 +373,28 @@ export default function SlotCard({ role, campaign, platform, slotNumber, videoId
                     {(status === "CHANGES_REQUESTED" || reupload) && (
                         <UploadBox campaignId={campaign.id} platform={platform} slotNumber={slotNumber} label={tr(`Urcă versiunea ${submission.version + 1}`, `Upload version ${submission.version + 1}`)} onUploaded={uploaded} />
                     )}
+                    {status === "APPROVED" && submission.finalVideo && (
+                        <div className="flex flex-col gap-3 rounded-2xl border border-accent/30 bg-accent/5 p-4">
+                            <p className="text-sm font-semibold">
+                                {submission.finalVideo.edited
+                                    ? tr(`${campaign.brandName} a editat clipul cu AI. Postează această versiune:`, `${campaign.brandName} edited the clip with AI. Post this version:`)
+                                    : tr("Clipul aprobat, gata de postat:", "The approved clip, ready to post:")}
+                            </p>
+                            {submission.finalVideo.edited && submission.aiEdit?.url && (
+                                <div className="grid gap-4 md:grid-cols-[minmax(0,15rem)_1fr]">
+                                    <video src={submission.aiEdit.url} controls preload="metadata" playsInline className="aspect-[9/16] w-full rounded-2xl bg-midnight object-contain" />
+                                    <ul className="flex flex-col gap-2 text-sm">
+                                        {submission.aiEdit.history.map((h, i) => (
+                                            <li key={`${h.at}-${i}`} className="rounded-2xl bg-paper/5 px-3 py-2">{h.summary}</li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            )}
+                            <a href={submission.finalVideo.downloadUrl} download className={`${primary} inline-flex w-fit items-center`}>
+                                ↓ {tr("Descarcă clipul final", "Download the final clip")}
+                            </a>
+                        </div>
+                    )}
                     {status === "APPROVED" && (
                         <form
                             className="flex flex-col gap-2"
@@ -402,6 +425,9 @@ export default function SlotCard({ role, campaign, platform, slotNumber, videoId
             )}
 
             {submission && role === "BRAND" && status === "SENT" && active && (
+                <AiEditPanel submission={submission} creatorName={creatorName} onChange={s => setSubmission(s)} />
+            )}
+            {submission && role === "BRAND" && status === "SENT" && active && (
                 <div className="flex flex-col gap-2 border-t border-paper/10 pt-4">
                     <label htmlFor={`msg-${submission.id}`} className="text-sm font-semibold">
                         {tr(`Mesaj pentru ${creatorName ?? "creator"}`, `Message for ${creatorName ?? "the creator"}`)}
@@ -423,8 +449,13 @@ export default function SlotCard({ role, campaign, platform, slotNumber, videoId
                             <button type="button" disabled={busy || !message.trim()} onClick={() => void run(() => requestChanges(submission.id, message.trim()))} className={secondary}>
                                 {tr("Cere modificări", "Request changes")}
                             </button>
-                            <button type="button" disabled={busy} onClick={() => void run(() => approveClip(submission.id, message.trim()))} className={primary}>
-                                {tr("Aprobă clipul", "Approve the clip")}
+                            <button
+                                type="button"
+                                disabled={busy || submission.aiEdit?.status === "PROCESSING"}
+                                onClick={() => void run(() => approveClip(submission.id, message.trim()))}
+                                className={primary}
+                            >
+                                {submission.aiEdit?.url ? tr("Aprobă versiunea editată", "Approve the edited version") : tr("Aprobă clipul", "Approve the clip")}
                             </button>
                         </div>
                     </div>
@@ -432,7 +463,16 @@ export default function SlotCard({ role, campaign, platform, slotNumber, videoId
             )}
             {submission && role === "BRAND" && status === "APPROVED" && (
                 <>
-                    <Note tone="ok">{tr(`Aprobat. ${creatorName ?? "Creatorul"} îl postează și pune linkul aici.`, `Approved. ${creatorName ?? "The creator"} posts it and adds the link here.`)}</Note>
+                    <Note tone="ok">
+                        {submission.finalVideo?.edited
+                            ? tr(`Aprobat cu editările AI. ${creatorName ?? "Creatorul"} postează versiunea editată și pune linkul aici.`, `Approved with the AI edits. ${creatorName ?? "The creator"} posts the edited version and adds the link here.`)
+                            : tr(`Aprobat. ${creatorName ?? "Creatorul"} îl postează și pune linkul aici.`, `Approved. ${creatorName ?? "The creator"} posts it and adds the link here.`)}{" "}
+                        {submission.finalVideo && (
+                            <a href={submission.finalVideo.downloadUrl} download className="font-semibold underline underline-offset-4">
+                                {tr("descarcă clipul final", "download the final clip")}
+                            </a>
+                        )}
+                    </Note>
                     <div className="flex flex-col gap-2">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <p className="text-sm font-semibold">{tr("Rapoarte", "Reports")}</p>

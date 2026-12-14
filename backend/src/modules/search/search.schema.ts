@@ -12,7 +12,7 @@ export const searchInfluencersSchema = paginationSchema.extend({
 
 export type SearchInfluencersQuery = z.infer<typeof searchInfluencersSchema>;
 
-/** Ce întoarce Gemini pentru recomandări: câte o explicație pentru fiecare candidat ales de cod. */
+/** Ce întoarce Claude pentru recomandări: câte o explicație pentru fiecare candidat ales de cod. */
 export const recommendationTextSchema = z.object({
   items: z.array(z.object({ creatorId: z.string().min(1).max(40), why: z.string().trim().min(1).max(400) })).max(10),
 });

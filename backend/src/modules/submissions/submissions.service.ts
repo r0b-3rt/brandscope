@@ -133,6 +133,10 @@ export function submissionData(submission: SubmissionDocument, audience: "influe
   const id = String(submission._id);
   const mediaUrl = `/api/${audience}/submissions/${id}`;
   const analysis = submission.analysis;
+  const edit = submission.aiEdit;
+  // Influencerul vede versiunea editată doar după ce brandul o aprobă: atunci ea e clipul final de postat.
+  const showEdit = edit && (audience === "sponsor" || (["APPROVED", "POSTED"].includes(submission.status) && edit.path));
+  const finalEdited = ["APPROVED", "POSTED"].includes(submission.status) && !!edit?.path;
   return {
     id,
     campaignId: String(submission.campaignId),
@@ -142,6 +146,22 @@ export function submissionData(submission: SubmissionDocument, audience: "influe
     version: submission.version,
     status: submission.status,
     video: { durationSec: submission.video.durationSec, url: `${mediaUrl}/video` },
+    aiEdit: showEdit ? {
+      status: edit.status,
+      prompt: edit.prompt,
+      summary: edit.summary ?? "",
+      notPossible: edit.notPossible ?? [],
+      error: edit.error ?? null,
+      durationSec: edit.durationSec ?? null,
+      url: edit.path ? `${mediaUrl}/edited-video?v=${encodeURIComponent(edit.path.split("/").at(-2) ?? "")}` : null,
+      history: (edit.history ?? []).map(({ prompt, summary, at }) => ({ prompt, summary, at })),
+      requestedAt: edit.requestedAt,
+      finishedAt: edit.finishedAt ?? null,
+    } : null,
+    /** Clipul de postat: versiunea editată cu AI aprobată de brand, altfel originalul. */
+    finalVideo: ["APPROVED", "POSTED"].includes(submission.status)
+      ? { edited: finalEdited, downloadUrl: `${mediaUrl}/final-video` }
+      : null,
     score: submission.score ?? null,
     sponsorDecision: submission.sponsorDecision ? {
       decision: submission.sponsorDecision.decision,

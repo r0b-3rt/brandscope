@@ -74,8 +74,9 @@ export async function decideSubmission(id: string, brandId: string, decision: De
   if (campaign.status !== "ACTIVE" || submission.status !== "SENT") {
     throw conflict("Clipul poate primi o decizie doar cât timp este la sponsor într-o campanie activă.");
   }
+  if (submission.aiEdit?.status === "PROCESSING") throw conflict("AI-ul editează încă clipul. Așteaptă versiunea editată, apoi decide.");
   const updated = await SubmissionModel.findOneAndUpdate(
-    { _id: submission._id, status: "SENT" },
+    { _id: submission._id, status: "SENT", "aiEdit.status": { $ne: "PROCESSING" } },
     { $set: {
       status: decision,
       slotNumber: submission.slotNumber ?? 1,

@@ -5,7 +5,7 @@ const emptyToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === 
 const optionalString = z.preprocess(emptyToUndefined, z.string().optional());
 /**
  * Chei și nume copiate în panoul găzduirii: fără spații sau rânduri noi la capete și fără ghilimele
- * puse din greșeală în jurul valorii (`"AIza..."`), care altfel fac cheia „invalidă”.
+ * puse din greșeală în jurul valorii (`"sk-ant-..."`), care altfel fac cheia „invalidă”.
  */
 const pastedString = z.preprocess(
   (v) => typeof v === "string" ? emptyToUndefined(v.trim().replace(/^(["'])(.*)\1$/s, "$2").trim()) : v,
@@ -57,10 +57,20 @@ export const envSchema = z.object({
   PDF_PRINT_URL: optionalString,
   /** Chromium folosit pentru PDF. Gol = căutat automat (Playwright, apoi sistem). */
   PLAYWRIGHT_CHROMIUM_PATH: optionalString,
+  /** Gemini (aistudio.google.com): analiza clipurilor (vede și aude clipul) și textele. */
   GEMINI_API_KEY: pastedString,
   GEMINI_MODEL: pastedString,
   /** Model pentru texte (ciorne, narațiuni). Gol = același cu GEMINI_MODEL. */
   GEMINI_TEXT_MODEL: pastedString,
+  /** Cheia Claude (console.anthropic.com). Gol = AI oprit, doar rezultatele de exemplu. */
+  ANTHROPIC_API_KEY: pastedString,
+  /** Modelul Claude: editarea video cerută de brand; rezervă pentru analiză și texte când Gemini lipsește sau pică. */
+  CLAUDE_MODEL: z.preprocess((v) => typeof v === "string" ? emptyToUndefined(v.trim()) : v, z.string().default("claude-opus-5-5")),
+  /** Cât „gândește” modelul: low, medium, high, xhigh, max. */
+  CLAUDE_EFFORT: z.preprocess(
+    (v) => typeof v === "string" ? emptyToUndefined(v.trim().toLowerCase()) : v,
+    z.enum(["low", "medium", "high", "xhigh", "max"]).default("medium"),
+  ),
 
   TIKTOK_CLIENT_KEY: optionalString,
   TIKTOK_CLIENT_SECRET: optionalString,
